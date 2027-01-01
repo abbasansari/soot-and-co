@@ -40,7 +40,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: `${BRAND.name} — Fine Cotton & Menswear | Coming Soon`,
     description:
-      "Premium summer shalwar kameez, unstitched & stitched. Launching Summer 2027 across Pakistan.",
+      "Premium unstitched & stitched summer shalwar kameez. Launching Summer 2027 across Pakistan.",
     url: `https://${BRAND.domain}`,
     siteName: BRAND.name,
     locale: "en_PK",
@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: `${BRAND.name} — Fine Cotton & Menswear | Coming Soon`,
     description:
-      "Premium summer shalwar kameez, unstitched & stitched. Launching Summer 2027 across Pakistan.",
+      "Premium unstitched & stitched summer shalwar kameez. Launching Summer 2027 across Pakistan.",
   },
   robots: { index: true, follow: true },
 };
