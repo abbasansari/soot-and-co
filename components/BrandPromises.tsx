@@ -6,6 +6,7 @@ const ICONS = [Droplets, Shirt, Truck] as const;
 export default function BrandPromises() {
   return (
     <section className="w-full max-w-4xl mx-auto px-6 py-14" aria-label="Brand promises">
+      <h2 className="sr-only">Why Soot & Co.</h2>
       <ul className="grid grid-cols-1 sm:grid-cols-3 gap-10 sm:gap-6 text-center">
         {COPY.promises.map((promise, i) => {
           const Icon = ICONS[i];

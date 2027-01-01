@@ -10,9 +10,9 @@ export default function Header() {
       >
         {BRAND.urduMark}
       </p>
-      <h1 className="font-serif text-3xl sm:text-4xl tracking-[0.18em] text-charcoal fade-in-up fade-in-up-delay-1">
+      <p className="font-serif text-3xl sm:text-4xl tracking-[0.18em] text-charcoal fade-in-up fade-in-up-delay-1">
         {BRAND.name.toUpperCase()}
-      </h1>
+      </p>
       <div className="mx-auto mt-4 h-px w-16 bg-brass/70" aria-hidden="true" />
     </header>
   );

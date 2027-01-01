@@ -3,6 +3,7 @@ import { GoogleAnalytics } from "@next/third-parties/google";
 import { Cormorant_Garamond, Plus_Jakarta_Sans, Noto_Nastaliq_Urdu } from "next/font/google";
 import "./globals.css";
 import { BRAND } from "@/lib/constants";
+import StructuredData from "@/components/StructuredData";
 
 const cormorant = Cormorant_Garamond({
   subsets: ["latin"],
@@ -27,31 +28,40 @@ const nastaliq = Noto_Nastaliq_Urdu({
 
 export const metadata: Metadata = {
   metadataBase: new URL(`https://${BRAND.domain}`),
-  title: `${BRAND.name} — Fine Cotton & Menswear | Coming Soon`,
+  title: {
+    default: `${BRAND.name} — Men's Shalwar Kameez & Summer Cotton in Pakistan | Coming Soon`,
+    template: "%s | Soot & Co.",
+  },
   description:
-    "Soot & Co. is a Pakistani menswear house crafting premium summer shalwar kameez — unstitched & stitched — in pure cotton. Launching Summer 2027 with nationwide delivery across Pakistan.",
+    "Premium unstitched & stitched men's shalwar kameez crafted in fine summer cotton. Based in Gujrat & Jalalpur Jattan, Punjab — delivering nationwide to Lahore, Islamabad, Faisalabad, Rawalpindi, Multan, and Karachi. Launching Summer 2027.",
   keywords: [
-    "shalwar kameez",
-    "menswear Pakistan",
-    "summer shalwar kameez",
-    "unstitched fabric",
-    "Soot & Co",
-    "sootandco",
+    "men's shalwar kameez Pakistan",
+    "unstitched cotton suit Pakistan",
+    "stitched shalwar kameez Punjab",
+    "summer menswear Gujrat",
+    "Jalalpur Jattan clothing brand",
+    "Egyptian cotton shalwar kameez",
+    "men's wash and wear Pakistan",
+    "Soot & Co.",
   ],
+  alternates: {
+    canonical: `https://${BRAND.domain}`,
+  },
   openGraph: {
-    title: `${BRAND.name} — Fine Cotton & Menswear | Coming Soon`,
+    title: `${BRAND.name} — Men's Shalwar Kameez & Summer Cotton in Pakistan | Coming Soon`,
     description:
-      "Premium unstitched & stitched summer shalwar kameez. Launching Summer 2027 across Pakistan.",
+      "Premium unstitched & stitched men's shalwar kameez crafted in fine summer cotton. Based in Gujrat & Jalalpur Jattan, Punjab — delivering nationwide across Pakistan. Launching Summer 2027.",
     url: `https://${BRAND.domain}`,
     siteName: BRAND.name,
     locale: "en_PK",
+    alternateLocale: ["ur_PK"],
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: `${BRAND.name} — Fine Cotton & Menswear | Coming Soon`,
+    title: `${BRAND.name} — Men's Shalwar Kameez & Summer Cotton in Pakistan | Coming Soon`,
     description:
-      "Premium unstitched & stitched summer shalwar kameez. Launching Summer 2027 across Pakistan.",
+      "Premium unstitched & stitched men's shalwar kameez crafted in fine summer cotton. Delivering nationwide across Pakistan. Launching Summer 2027.",
   },
   robots: { index: true, follow: true },
 };
@@ -65,7 +75,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${cormorant.variable} ${jakarta.variable} ${nastaliq.variable}`}>
-      <body className="min-h-screen flex flex-col">{children}</body>
+      <body className="min-h-screen flex flex-col">
+        <StructuredData />
+        {children}
+      </body>
       {process.env.NEXT_PUBLIC_GA_ID && (
         <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID} />
       )}

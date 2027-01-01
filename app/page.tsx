@@ -21,13 +21,13 @@ export default function Home() {
         {/* Hero */}
         <section className="w-full max-w-3xl mx-auto px-6 pt-10 sm:pt-14 pb-12 text-center">
           <div className="flex flex-col items-center gap-6 md:gap-8">
-            <h2
+            <h1
               dir="rtl"
               lang="ur"
               className="font-urdu text-4xl sm:text-5xl md:text-6xl leading-[2.6] sm:leading-[2.4] text-charcoal fade-in-up fade-in-up-delay-2"
             >
               {COPY.heroUrduHeadline}
-            </h2>
+            </h1>
             <p
               dir="rtl"
               lang="ur"
