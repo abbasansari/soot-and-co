@@ -23,7 +23,7 @@ export default function Hero() {
           lang="ur"
           className="font-urdu text-2xl sm:text-3xl text-bottle mb-4 fade-in-up"
         >
-          سوت اینڈ کو
+          سوٹ اینڈ کو
         </p>
         <h1 className="font-serif text-4xl sm:text-6xl md:text-7xl text-charcoal leading-[1.1] fade-in-up fade-in-up-delay-1">
           Woven to Breathe.
