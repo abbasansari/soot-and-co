@@ -1,7 +1,7 @@
 interface CollectionHeaderProps {
   eyebrow: string;
   title: string;
-  accent: string;
+  accent?: string;
   urdu: string;
   note: string;
 }
@@ -37,8 +37,13 @@ export default function CollectionHeader({
           {urdu}
         </p>
         <h1 className="mt-3 font-serif text-4xl leading-[1.08] text-charcoal text-balance sm:text-6xl">
-          {title}{" "}
-          <span className="italic text-bottle">{accent}</span>
+          {title}
+          {accent && (
+            <>
+              {" "}
+              <span className="italic text-bottle">{accent}</span>
+            </>
+          )}
         </h1>
         <p className="mt-5 max-w-2xl text-sm leading-relaxed text-charcoal/70 text-pretty sm:text-base">
           {note}

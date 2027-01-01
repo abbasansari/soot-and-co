@@ -1,9 +1,34 @@
+import Link from "next/link";
 import { BRAND, SOCIALS } from "@/lib/constants";
+
+const PAGE_LINKS = [
+  { label: "Shop", href: "/shop" },
+  { label: "Unstitched", href: "/unstitched" },
+  { label: "Stitched", href: "/stitched" },
+  { label: "Fabric Guide", href: "/fabric-guide" },
+  { label: "About", href: "/about" },
+  { label: "Contact", href: "/contact" },
+];
 
 export default function Footer() {
   return (
     <footer className="w-full border-t border-brass/40 mt-auto">
       <div className="max-w-3xl mx-auto px-6 py-10 text-center space-y-5">
+        <nav
+          aria-label="Footer pages"
+          className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm"
+        >
+          {PAGE_LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className="text-charcoal/70 hover:text-bottle transition-colors focus:outline-none focus-visible:underline"
+            >
+              {link.label}
+            </Link>
+          ))}
+        </nav>
+
         <nav aria-label="Social links" className="flex items-center justify-center gap-8">
           {SOCIALS.map((social) => (
             <a
