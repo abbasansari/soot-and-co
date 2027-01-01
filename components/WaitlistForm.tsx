@@ -13,8 +13,9 @@ export default function WaitlistForm() {
   const [contact, setContact] = useState("");
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const trimmed = contact.trim();
 
@@ -29,10 +30,36 @@ export default function WaitlistForm() {
       return;
     }
 
-    // Mock submission — replace with a real API/Supabase call at launch.
-    const payload = { name: name.trim() || null, contact: trimmed };
-    void payload;
-    setStatus("success");
+    setSubmitting(true);
+    setStatus("idle");
+    setError("");
+    try {
+      const res = await fetch("/api/waitlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim() || undefined,
+          contact: trimmed,
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        error?: string;
+      } | null;
+
+      // 409 duplicate = already on the list — treat as success.
+      if (res.ok || res.status === 409) {
+        setStatus("success");
+      } else {
+        setStatus("error");
+        setError(json?.error ?? "Something went wrong. Please try again.");
+      }
+    } catch {
+      setStatus("error");
+      setError("Network error — please check your connection and try again.");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   if (status === "success") {
@@ -114,9 +141,10 @@ export default function WaitlistForm() {
         )}
         <button
           type="submit"
-          className="w-full rounded-sm bg-charcoal px-6 py-3.5 text-sm font-semibold tracking-wide text-kora transition-colors hover:bg-bottle focus:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-sand"
+          disabled={submitting}
+          className="w-full rounded-sm bg-charcoal px-6 py-3.5 text-sm font-semibold tracking-wide text-kora transition-colors hover:bg-bottle focus:outline-none focus-visible:ring-2 focus-visible:ring-brass focus-visible:ring-offset-2 focus-visible:ring-offset-sand disabled:opacity-60"
         >
-          {COPY.waitlistSubmit}
+          {submitting ? "Joining…" : COPY.waitlistSubmit}
         </button>
       </form>
     </div>

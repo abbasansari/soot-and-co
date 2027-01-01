@@ -9,8 +9,9 @@ import {
   useState,
 } from "react";
 import type { CartItem, Product, ProductVariant, SizeOption } from "@/lib/types";
+import { skuForSize } from "@/lib/types";
 
-const STORAGE_KEY = "sootco-cart-v1";
+const STORAGE_KEY = "sootco-cart-v2";
 
 export function cartItemKey(
   productId: string,
@@ -88,7 +89,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         image: product.images[0],
         variantColor: variant.colorName,
         variantHex: variant.hex,
-        sku: variant.sku,
+        sku: skuForSize(variant.sku, size.value),
         size: size.label,
         quantity,
         unitPrice: product.price,

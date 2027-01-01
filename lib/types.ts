@@ -24,6 +24,20 @@ export const SIZE_OPTIONS: SizeOption[] = [
   { label: "XL", value: "XL" },
 ];
 
+/** Maps a cart size value to the SKU suffix used by the API/DB (one variant per color × size). */
+export const SIZE_SKU_CODES: Record<string, string> = {
+  "unstitched-4.5m": "U45",
+  S: "S",
+  M: "M",
+  L: "L",
+  XL: "XL",
+};
+
+export function skuForSize(baseSku: string, sizeValue: string): string {
+  const code = SIZE_SKU_CODES[sizeValue] ?? sizeValue.toUpperCase();
+  return `${baseSku}-${code}`;
+}
+
 export interface Product {
   id: string;
   slug: string;

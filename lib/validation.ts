@@ -1,0 +1,122 @@
+import { z } from "zod";
+
+/** Pakistani mobile: 03XXXXXXXXX, +923XXXXXXXXX, or 923XXXXXXXXX (spaces/dashes tolerated). */
+export const PAKISTANI_PHONE_RE = /^(\+92[\s-]?|0)?3[\d\s-]{9}$/;
+
+/** Anything that looks like an email or a phone-ish contact string. */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const PRODUCT_CATEGORIES = [
+  "egyptian-cotton",
+  "wash-and-wear",
+  "lawn-malmal",
+  "festive-eid",
+] as const;
+
+export const VARIANT_SIZES = [
+  "Unstitched 4.5m",
+  "S",
+  "M",
+  "L",
+  "XL",
+] as const;
+
+export const PAYMENT_METHODS = [
+  "COD",
+  "BANK_TRANSFER",
+  "JAZZCASH",
+  "EASYPAISA",
+] as const;
+
+export const PREPAID_METHODS: ReadonlySet<string> = new Set([
+  "BANK_TRANSFER",
+  "JAZZCASH",
+  "EASYPAISA",
+]);
+
+export const FULFILLMENT_STATUSES = [
+  "PENDING",
+  "CONFIRMED",
+  "PACKED",
+  "DISPATCHED",
+  "DELIVERED",
+  "RTO_RETURNED",
+  "CANCELLED",
+] as const;
+
+export const waitlistSchema = z.object({
+  name: z.string().trim().max(120).optional(),
+  contact: z
+    .string()
+    .trim()
+    .min(3, "Contact is required")
+    .max(160)
+    .refine(
+      (v) => EMAIL_RE.test(v) || PAKISTANI_PHONE_RE.test(v.replace(/[\s()]/g, "")),
+      "Enter a valid email or Pakistani WhatsApp number"
+    ),
+  source: z.string().trim().max(60).optional(),
+});
+
+export const orderItemSchema = z.object({
+  sku: z.string().trim().min(1).max(60),
+  qty: z.number().int().min(1).max(20),
+  /** Optional size label (e.g. "S", "Unstitched 4.5m") — validated against the variant when present. */
+  size: z.string().trim().max(30).optional(),
+});
+
+export const orderSchema = z.object({
+  customer: z.object({
+    name: z.string().trim().min(2, "Name is required").max(120),
+    phone: z
+      .string()
+      .trim()
+      .regex(PAKISTANI_PHONE_RE, "Enter a valid Pakistani number (03XX-XXXXXXX or +923XXXXXXXXX)"),
+    email: z.string().trim().email().max(160).optional().or(z.literal("")),
+    city: z.string().trim().min(1, "City is required").max(80),
+    address: z.string().trim().min(5, "Address is required").max(300),
+    notes: z.string().trim().max(500).optional(),
+  }),
+  paymentMethod: z.enum(PAYMENT_METHODS),
+  items: z.array(orderItemSchema).min(1, "Cart is empty").max(50),
+});
+
+export const adminOrderPatchSchema = z
+  .object({
+    status: z.enum(FULFILLMENT_STATUSES).optional(),
+    courier: z.string().trim().max(80).optional(),
+    trackingNumber: z.string().trim().max(80).optional(),
+    isPaid: z.boolean().optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), {
+    message: "Provide at least one field to update.",
+  });
+
+/** Normalize a Pakistani phone number to +923XXXXXXXXX. Returns null if unparseable. */
+export function normalizePkPhone(input: string): string | null {
+  const digits = input.replace(/\D/g, "");
+  let national: string;
+  if (digits.startsWith("92") && digits.length === 12) {
+    national = digits.slice(2);
+  } else if (digits.startsWith("0") && digits.length === 11) {
+    national = digits.slice(1);
+  } else if (digits.length === 10 && digits.startsWith("3")) {
+    national = digits;
+  } else {
+    return null;
+  }
+  if (!/^3\d{9}$/.test(national)) return null;
+  return `+92${national}`;
+}
+
+/** Digits-only comparison key for phone matching (order tracking). */
+export function phoneDigits(input: string): string {
+  return input.replace(/\D/g, "");
+}
+
+/** Normalize waitlist contact: lowercase email, or E.164-style PK phone. */
+export function normalizeContact(input: string): string {
+  const trimmed = input.trim();
+  if (trimmed.includes("@")) return trimmed.toLowerCase();
+  return normalizePkPhone(trimmed) ?? trimmed.toLowerCase();
+}

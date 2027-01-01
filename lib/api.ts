@@ -15,6 +15,7 @@ export interface OrderPayload {
   customer: CustomerInfo;
   items: CartItem[];
   paymentMethod: PaymentMethod;
+  /** Client-side totals are sent for display/sessionStorage only — the server recalculates everything. */
   subtotal: number;
   shipping: number;
   discount: number;
@@ -26,25 +27,58 @@ export interface OrderResult {
   placedAt: string; // ISO timestamp
 }
 
-function generateOrderId(): string {
-  return `SC-${Math.floor(10000 + Math.random() * 90000)}`;
+const API_PAYMENT_METHOD: Record<PaymentMethod, "COD" | "BANK_TRANSFER"> = {
+  cod: "COD",
+  "bank-transfer": "BANK_TRANSFER",
+};
+
+interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  error?: string;
 }
 
 /**
- * Mock order placement. Swap this implementation for a real
- * Node.js + MongoDB endpoint (e.g. POST /api/orders) later —
- * the signature and OrderPayload shape are designed to carry over.
+ * Places an order via POST /api/orders. Prices, discounts, shipping and
+ * stock are all computed/validated server-side from MongoDB.
  */
 export async function placeOrder(payload: OrderPayload): Promise<OrderResult> {
-  // Simulate network latency
-  await new Promise((resolve) => setTimeout(resolve, 900));
-
   if (payload.items.length === 0) {
     throw new Error("Cannot place an order with an empty cart.");
   }
 
+  const res = await fetch("/api/orders", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      customer: {
+        name: payload.customer.fullName,
+        phone: payload.customer.phone,
+        email: payload.customer.email,
+        city: payload.customer.city,
+        address: payload.customer.address,
+        notes: payload.customer.notes,
+      },
+      paymentMethod: API_PAYMENT_METHOD[payload.paymentMethod],
+      items: payload.items.map((i) => ({
+        sku: i.sku,
+        qty: i.quantity,
+        size: i.size,
+      })),
+    }),
+  });
+
+  const json = (await res.json().catch(() => null)) as ApiResponse<{
+    orderNumber: string;
+    createdAt: string;
+  }> | null;
+
+  if (!res.ok || !json?.success || !json.data) {
+    throw new Error(json?.error ?? "Something went wrong. Please try again.");
+  }
+
   return {
-    orderId: generateOrderId(),
-    placedAt: new Date().toISOString(),
+    orderId: json.data.orderNumber,
+    placedAt: json.data.createdAt,
   };
 }
