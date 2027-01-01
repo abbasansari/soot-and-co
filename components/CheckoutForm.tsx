@@ -1,0 +1,296 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { CreditCard, Loader2, Package, Truck } from "lucide-react";
+import { useCart } from "@/context/CartContext";
+import { placeOrder, type PaymentMethod } from "@/lib/api";
+import { FREE_DELIVERY_THRESHOLD, formatPKR } from "@/lib/mockProducts";
+import type { CustomerInfo } from "@/lib/api";
+
+const CITIES = [
+  "Lahore",
+  "Karachi",
+  "Islamabad",
+  "Rawalpindi",
+  "Faisalabad",
+  "Multan",
+  "Peshawar",
+  "Gujrat",
+  "Sialkot",
+  "Other",
+];
+
+const PHONE_RE = /^03\d{2}-?\d{7}$/;
+const LAST_ORDER_KEY = "sootco-last-order";
+
+const inputCls =
+  "w-full rounded-md border border-brass/40 bg-kora px-3 py-2.5 text-sm text-charcoal placeholder:text-charcoal/35 focus:outline-none focus:ring-1 focus:ring-bottle";
+const labelCls = "block text-xs font-medium tracking-wide text-charcoal/70 mb-1.5";
+
+export default function CheckoutForm() {
+  const router = useRouter();
+  const { items, subtotal, clearCart } = useCart();
+
+  const [form, setForm] = useState<CustomerInfo>({
+    fullName: "",
+    phone: "",
+    email: "",
+    city: "",
+    address: "",
+    notes: "",
+  });
+  const [payment, setPayment] = useState<PaymentMethod>("cod");
+  const [errors, setErrors] = useState<Partial<Record<keyof CustomerInfo, string>>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  const shipping = subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : 250;
+  const discount = payment === "bank-transfer" ? Math.round(subtotal * 0.05) : 0;
+  const total = subtotal - discount + shipping;
+
+  const set = (key: keyof CustomerInfo) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  function validate(): boolean {
+    const next: typeof errors = {};
+    if (!form.fullName.trim()) next.fullName = "Full name is required";
+    if (!PHONE_RE.test(form.phone.trim()))
+      next.phone = "Enter a valid Pakistani number (03XX-XXXXXXX)";
+    if (!form.city) next.city = "Please select your city";
+    if (!form.address.trim()) next.address = "Delivery address is required";
+    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email))
+      next.email = "Enter a valid email or leave blank";
+    setErrors(next);
+    return Object.keys(next).length === 0;
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!validate() || submitting) return;
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const result = await placeOrder({
+        customer: {
+          ...form,
+          email: form.email?.trim() || undefined,
+          notes: form.notes?.trim() || undefined,
+        },
+        items,
+        paymentMethod: payment,
+        subtotal,
+        shipping,
+        discount,
+        total,
+      });
+      sessionStorage.setItem(
+        LAST_ORDER_KEY,
+        JSON.stringify({
+          ...result,
+          customer: form,
+          items,
+          paymentMethod: payment,
+          subtotal,
+          shipping,
+          discount,
+          total,
+        })
+      );
+      clearCart();
+      router.push("/order-confirmation");
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      setSubmitting(false);
+    }
+  }
+
+  const summary = useMemo(
+    () => ({ shipping, discount, total }),
+    [shipping, discount, total]
+  );
+
+  if (items.length === 0) {
+    return (
+      <div className="rounded-lg border border-brass/30 bg-sand/50 px-6 py-20 text-center">
+        <Package className="mx-auto h-10 w-10 text-brass mb-4" strokeWidth={1.25} aria-hidden="true" />
+        <h2 className="font-serif text-2xl text-charcoal">Your bag is empty</h2>
+        <p className="mt-2 text-sm text-charcoal/60">
+          Add a few pieces before heading to checkout.
+        </p>
+        <Link
+          href="/shop"
+          className="mt-6 inline-block bg-bottle text-kora px-8 py-3.5 rounded-md text-sm font-medium tracking-wide hover:bg-bottle/90 transition-colors"
+        >
+          Browse the Collection
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-5 gap-10">
+      {/* Left: shipping + payment */}
+      <div className="lg:col-span-3 space-y-10">
+        {/* Shipping form */}
+        <section aria-label="Shipping details">
+          <h2 className="font-serif text-2xl text-charcoal mb-5">Shipping Details</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="sm:col-span-2">
+              <label htmlFor="fullName" className={labelCls}>Full Name</label>
+              <input id="fullName" className={inputCls} placeholder="e.g. Ahmed Raza" value={form.fullName} onChange={set("fullName")} autoComplete="name" />
+              {errors.fullName && <p className="mt-1 text-xs text-red-700">{errors.fullName}</p>}
+            </div>
+            <div>
+              <label htmlFor="phone" className={labelCls}>Phone</label>
+              <input id="phone" className={inputCls} placeholder="03XX-XXXXXXX" inputMode="tel" value={form.phone} onChange={set("phone")} autoComplete="tel" />
+              {errors.phone && <p className="mt-1 text-xs text-red-700">{errors.phone}</p>}
+            </div>
+            <div>
+              <label htmlFor="email" className={labelCls}>Email <span className="text-charcoal/40 font-normal">(optional)</span></label>
+              <input id="email" type="email" className={inputCls} placeholder="you@email.com" value={form.email} onChange={set("email")} autoComplete="email" />
+              {errors.email && <p className="mt-1 text-xs text-red-700">{errors.email}</p>}
+            </div>
+            <div>
+              <label htmlFor="city" className={labelCls}>City</label>
+              <select id="city" className={inputCls} value={form.city} onChange={set("city")}>
+                <option value="">Select city</option>
+                {CITIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
+              {errors.city && <p className="mt-1 text-xs text-red-700">{errors.city}</p>}
+            </div>
+            <div>
+              <label htmlFor="address" className={labelCls}>Complete Delivery Address</label>
+              <input id="address" className={inputCls} placeholder="House/Flat, Street, Area, Landmark" value={form.address} onChange={set("address")} autoComplete="street-address" />
+              {errors.address && <p className="mt-1 text-xs text-red-700">{errors.address}</p>}
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="notes" className={labelCls}>Order Notes <span className="text-charcoal/40 font-normal">(optional)</span></label>
+              <textarea id="notes" rows={3} className={inputCls} placeholder="Delivery instructions, timing preferences…" value={form.notes} onChange={set("notes")} />
+            </div>
+          </div>
+        </section>
+
+        {/* Payment method */}
+        <section aria-label="Payment method">
+          <h2 className="font-serif text-2xl text-charcoal mb-5">Payment Method</h2>
+          <div className="space-y-3">
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${
+                payment === "cod" ? "border-bottle bg-bottle/5" : "border-brass/40 hover:border-bottle/50"
+              }`}
+            >
+              <input type="radio" name="payment" value="cod" checked={payment === "cod"} onChange={() => setPayment("cod")} className="mt-1 accent-[#1B3B2B]" />
+              <span>
+                <span className="block text-sm font-semibold text-charcoal">Cash on Delivery (COD)</span>
+                <span className="block text-xs text-charcoal/60 mt-0.5">Pay in cash when your order arrives. Standard rate.</span>
+              </span>
+              <Truck className="ml-auto h-5 w-5 text-bottle shrink-0" aria-hidden="true" />
+            </label>
+
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${
+                payment === "bank-transfer" ? "border-bottle bg-bottle/5" : "border-brass/40 hover:border-bottle/50"
+              }`}
+            >
+              <input type="radio" name="payment" value="bank-transfer" checked={payment === "bank-transfer"} onChange={() => setPayment("bank-transfer")} className="mt-1 accent-[#1B3B2B]" />
+              <span>
+                <span className="block text-sm font-semibold text-charcoal">
+                  Bank Transfer / Easypaisa / JazzCash
+                </span>
+                <span className="block text-xs text-charcoal/60 mt-0.5">
+                  Prepay to confirm your order and get <span className="font-semibold text-bottle">5% off</span>.
+                </span>
+                {payment === "bank-transfer" && (
+                  <span className="mt-3 block rounded-md bg-sand/80 border border-brass/30 p-3 text-xs text-charcoal/70 leading-relaxed">
+                    <span className="font-semibold text-charcoal block mb-1">Transfer details (demo)</span>
+                    Bank: Meezan Bank · A/C Title: Soot &amp; Co. · IBAN will be shared
+                    on WhatsApp after you place the order. Easypaisa/JazzCash: 0333-4137679.
+                  </span>
+                )}
+              </span>
+              <CreditCard className="ml-auto h-5 w-5 text-bottle shrink-0" aria-hidden="true" />
+            </label>
+          </div>
+        </section>
+      </div>
+
+      {/* Right: order summary */}
+      <aside className="lg:col-span-2">
+        <div className="rounded-lg border border-brass/30 bg-sand/50 p-6 lg:sticky lg:top-24">
+          <h2 className="font-serif text-2xl text-charcoal mb-5">Order Summary</h2>
+          <ul className="space-y-3 max-h-64 overflow-y-auto pr-1">
+            {items.map((item) => (
+              <li key={item.key} className="flex items-center gap-3 text-sm">
+                <span
+                  className="h-10 w-8 shrink-0 rounded border border-brass/30"
+                  style={{ backgroundColor: item.variantHex }}
+                  aria-hidden="true"
+                />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-charcoal truncate">{item.name}</span>
+                  <span className="block text-xs text-charcoal/55">
+                    {item.variantColor} · {item.size} × {item.quantity}
+                  </span>
+                </span>
+                <span className="font-medium text-charcoal shrink-0">
+                  {formatPKR(item.unitPrice * item.quantity)}
+                </span>
+              </li>
+            ))}
+          </ul>
+
+          <dl className="mt-5 space-y-2.5 border-t border-brass/30 pt-4 text-sm">
+            <div className="flex justify-between">
+              <dt className="text-charcoal/70">Subtotal</dt>
+              <dd className="font-medium text-charcoal">{formatPKR(subtotal)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-charcoal/70">Shipping</dt>
+              <dd className={`font-medium ${shipping === 0 ? "text-bottle" : "text-charcoal"}`}>
+                {shipping === 0 ? "Free" : formatPKR(shipping)}
+              </dd>
+            </div>
+            {discount > 0 && (
+              <div className="flex justify-between">
+                <dt className="text-bottle">Prepaid Discount (5%)</dt>
+                <dd className="font-medium text-bottle">−{formatPKR(discount)}</dd>
+              </div>
+            )}
+            <div className="flex justify-between border-t border-brass/30 pt-3">
+              <dt className="font-serif text-lg text-charcoal">Total</dt>
+              <dd className="font-serif text-xl text-bottle">{formatPKR(total)}</dd>
+            </div>
+          </dl>
+
+          {submitError && (
+            <p className="mt-4 rounded-md bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">
+              {submitError}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="mt-5 flex w-full items-center justify-center gap-2 bg-charcoal text-kora py-4 rounded-md font-semibold tracking-wide hover:bg-charcoal/90 transition-colors disabled:opacity-60"
+          >
+            {submitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Placing Order…
+              </>
+            ) : (
+              `Place Order · ${formatPKR(total)}`
+            )}
+          </button>
+          <p className="mt-3 text-center text-[11px] text-charcoal/50">
+            By placing this order you agree to our delivery &amp; exchange policy.
+          </p>
+        </div>
+      </aside>
+    </form>
+  );
+}

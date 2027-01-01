@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Minus, Plus, ShoppingBag, Trash2, Truck, X } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { FREE_DELIVERY_THRESHOLD, formatPKR } from "@/lib/mockProducts";
@@ -14,16 +15,6 @@ export default function CartDrawer() {
 
   const remaining = Math.max(0, FREE_DELIVERY_THRESHOLD - subtotal);
   const progress = Math.min(100, (subtotal / FREE_DELIVERY_THRESHOLD) * 100);
-
-  const whatsappHref = useMemo(() => {
-    const lines = items.map(
-      (i) => `• ${i.name} — ${i.variantColor} / ${i.size} × ${i.quantity} (${formatPKR(i.unitPrice * i.quantity)})`
-    );
-    const msg = encodeURIComponent(
-      `Assalam-o-Alaikum Soot & Co., I would like to place an order:\n\n${lines.join("\n")}\n\nSubtotal: ${formatPKR(subtotal)}\n\nPlease confirm availability & delivery.`
-    );
-    return `https://wa.me/923334137679?text=${msg}`;
-  }, [items, subtotal]);
 
   if (!mounted) return null;
 
@@ -160,15 +151,13 @@ export default function CartDrawer() {
             <p className="text-[11px] text-charcoal/50">
               Shipping & any bank-transfer discount calculated at checkout.
             </p>
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/checkout"
               onClick={closeCart}
               className="block w-full text-center bg-bottle text-kora py-3.5 rounded-md font-medium tracking-wide hover:bg-bottle/90 transition-colors"
             >
-              Checkout via WhatsApp
-            </a>
+              Proceed to Checkout
+            </Link>
             <button
               onClick={clearCart}
               className="w-full text-center text-xs text-charcoal/50 hover:text-charcoal transition-colors"
