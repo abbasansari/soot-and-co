@@ -1,0 +1,239 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { MessageCircle, Minus, Plus, Ruler, ShoppingBag } from "lucide-react";
+import ProductGallery from "@/components/ProductGallery";
+import SizeGuideModal from "@/components/SizeGuideModal";
+import FabricSpecs from "@/components/FabricSpecs";
+import { useCart } from "@/context/CartContext";
+import {
+  formatPKR,
+  getFabricLabel,
+  getUrduTagline,
+} from "@/lib/mockProducts";
+import { LINKS } from "@/lib/constants";
+import type { Product, SizeOption } from "@/lib/types";
+
+const STOCK_LABELS = {
+  "in-stock": "In Stock — Ready to Dispatch",
+  "low-stock": "Low Stock — Order Soon",
+  "out-of-stock": "Out of Stock",
+} as const;
+
+export default function ProductDetailClient({ product }: { product: Product }) {
+  const { addItem } = useCart();
+  const [variantIdx, setVariantIdx] = useState(0);
+  const [size, setSize] = useState<SizeOption>(product.sizes[0]);
+  const [qty, setQty] = useState(1);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [showSticky, setShowSticky] = useState(false);
+  const ctaRef = useRef<HTMLDivElement>(null);
+
+  const variant = product.variants[variantIdx] ?? product.variants[0];
+  const outOfStock = variant.stock <= 0 || product.stockStatus === "out-of-stock";
+
+  // Show sticky mobile bar once the main CTA scrolls out of view
+  useEffect(() => {
+    const el = ctaRef.current;
+    if (!el) return;
+    const onScroll = () => setShowSticky(el.getBoundingClientRect().bottom < 0);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  function handleAddToCart() {
+    if (outOfStock) return;
+    addItem({ product, variant, size, quantity: qty });
+  }
+
+  const whatsappMsg = encodeURIComponent(
+    `Assalam-o-Alaikum Soot & Co., I would like to order:\n\n• ${product.name}\n• Color: ${variant.colorName}\n• Size/Cut: ${size.label}\n• Quantity: ${qty}\n\nPrice: ${formatPKR(product.price * qty)}. Please confirm availability.`
+  );
+
+  return (
+    <>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14">
+        {/* Gallery */}
+        <ProductGallery product={product} activeVariant={variantIdx} onSelect={setVariantIdx} />
+
+        {/* Info & selectors */}
+        <div className="flex flex-col">
+          <p className="text-xs font-medium tracking-[0.25em] uppercase text-brass">
+            {product.category}
+          </p>
+          <h1 className="mt-2 font-serif text-3xl sm:text-4xl text-charcoal leading-tight">
+            {product.name}
+          </h1>
+          <p dir="rtl" lang="ur" className="mt-2 font-urdu text-xl text-bottle">
+            {getUrduTagline(product)}
+          </p>
+
+          <div className="mt-4 flex items-baseline gap-3">
+            <span className="font-serif text-3xl text-charcoal">{formatPKR(product.price)}</span>
+            {product.compareAtPrice && (
+              <span className="text-lg text-charcoal/40 line-through">
+                {formatPKR(product.compareAtPrice)}
+              </span>
+            )}
+            <span className="text-xs text-charcoal/55">{product.weightNote}</span>
+          </div>
+
+          <p
+            className={`mt-3 text-sm font-medium ${
+              product.stockStatus === "in-stock" ? "text-bottle" : "text-brass"
+            }`}
+          >
+            {STOCK_LABELS[product.stockStatus ?? "in-stock"]}
+          </p>
+
+          {/* Color selector */}
+          <div className="mt-7">
+            <p className="text-sm text-charcoal/70 mb-2">
+              Color: <span className="font-medium text-charcoal">{variant.colorName}</span>
+            </p>
+            <div className="flex flex-wrap gap-3" role="radiogroup" aria-label="Color">
+              {product.variants.map((v, i) => (
+                <button
+                  key={v.sku}
+                  role="radio"
+                  aria-checked={i === variantIdx}
+                  aria-label={`${v.colorName}${v.stock <= 5 ? " (low stock)" : ""}`}
+                  title={v.colorName}
+                  onClick={() => setVariantIdx(i)}
+                  className={`h-9 w-9 rounded-full border-2 transition-all ${
+                    i === variantIdx
+                      ? "ring-2 ring-bottle ring-offset-2 ring-offset-kora scale-110"
+                      : "border-charcoal/15 hover:scale-105"
+                  } ${v.stock <= 0 ? "opacity-40" : ""}`}
+                  style={{ backgroundColor: v.hex }}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Size / cut selector */}
+          <div className="mt-7">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-sm text-charcoal/70">
+                Size / Cut:{" "}
+                <span className="font-medium text-charcoal">{size.label}</span>
+              </p>
+              <button
+                onClick={() => setGuideOpen(true)}
+                className="flex items-center gap-1.5 text-xs font-medium text-bottle hover:text-bottle/80 underline underline-offset-2"
+              >
+                <Ruler className="h-3.5 w-3.5" aria-hidden="true" />
+                Size Guide
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Size">
+              {product.sizes.map((s) => (
+                <button
+                  key={s.value}
+                  role="radio"
+                  aria-checked={size.value === s.value}
+                  onClick={() => setSize(s)}
+                  className={`min-w-[3.25rem] rounded-md border px-4 py-2.5 text-sm font-medium transition-colors ${
+                    size.value === s.value
+                      ? "bg-bottle text-kora border-bottle"
+                      : "border-brass/40 text-charcoal/75 hover:border-bottle hover:text-bottle"
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-[11px] text-charcoal/50">
+              {getFabricLabel(product)} — unstitched pieces arrive as a single 4.5m length.
+            </p>
+          </div>
+
+          {/* Quantity + CTAs */}
+          <div ref={ctaRef} className="mt-8">
+            <div className="flex items-center gap-4">
+              <div className="flex items-center border border-brass/40 rounded-md">
+                <button
+                  onClick={() => setQty((q) => Math.max(1, q - 1))}
+                  aria-label="Decrease quantity"
+                  className="p-2.5 text-charcoal/60 hover:text-charcoal"
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="w-10 text-center font-medium text-charcoal">{qty}</span>
+                <button
+                  onClick={() => setQty((q) => Math.min(10, q + 1))}
+                  aria-label="Increase quantity"
+                  className="p-2.5 text-charcoal/60 hover:text-charcoal"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-xs text-charcoal/55">
+                Line total{" "}
+                <span className="font-semibold text-charcoal">{formatPKR(product.price * qty)}</span>
+              </p>
+            </div>
+
+            <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                onClick={handleAddToCart}
+                disabled={outOfStock}
+                className="flex items-center justify-center gap-2 bg-charcoal text-kora py-4 rounded-md font-medium tracking-wide hover:bg-charcoal/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                {outOfStock ? "Out of Stock" : "Add to Cart"}
+              </button>
+              <a
+                href={`${LINKS.whatsapp.split("?")[0]}?text=${whatsappMsg}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center justify-center gap-2 border border-charcoal/25 text-charcoal py-4 rounded-md font-medium tracking-wide hover:border-bottle hover:text-bottle transition-colors"
+              >
+                <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                Order on WhatsApp
+              </a>
+            </div>
+            <p className="mt-3 text-[11px] text-charcoal/50">
+              Cash on Delivery & bank transfer (5% off) · Free delivery above PKR 5,000 ·
+              14-day exchange
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Specs accordion */}
+      <FabricSpecs
+        gsm={product.gsm}
+        weightNote={product.weightNote}
+        cutLength={product.cutLength}
+        careNotes={product.careNotes}
+      />
+
+      <SizeGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+
+      {/* Sticky mobile action bar */}
+      <div
+        className={`md:hidden fixed bottom-0 inset-x-0 z-30 bg-kora/95 backdrop-blur border-t border-brass/40 px-4 py-3 transition-transform duration-300 ${
+          showSticky ? "translate-y-0" : "translate-y-full"
+        }`}
+      >
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-[11px] text-charcoal/55 truncate">{product.name}</p>
+            <p className="font-serif text-xl text-charcoal leading-tight">
+              {formatPKR(product.price)}
+            </p>
+          </div>
+          <button
+            onClick={handleAddToCart}
+            disabled={outOfStock}
+            className="shrink-0 bg-charcoal text-kora px-6 py-3 rounded-md font-semibold tracking-wide hover:bg-charcoal/90 transition-colors disabled:opacity-50"
+          >
+            Add to Cart
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}

@@ -235,6 +235,17 @@ export function formatPKR(amount: number): string {
   return `PKR ${amount.toLocaleString("en-PK")}`;
 }
 
+export const URDU_CATEGORY_TAGLINES: Record<ProductCategory, string> = {
+  "Egyptian Cotton": "خالص مصری کاٹن",
+  "Summer Wash & Wear": "موسمی واش اینڈ ویئر کاٹن",
+  "Pure Lawn / Malmal": "خالص لون و ململ",
+  "Festive & Eid": "عید و تہوار کی نفاست",
+};
+
+export function getUrduTagline(product: Product): string {
+  return URDU_CATEGORY_TAGLINES[product.category];
+}
+
 export function getFabricLabel(product: Product): string {
   const hasUnstitched = product.sizes.some((s) => s.value === "unstitched-4.5m");
   const hasStitched = product.sizes.some((s) => s.value !== "unstitched-4.5m");
