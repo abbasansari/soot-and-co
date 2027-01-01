@@ -4,10 +4,7 @@ import { Cormorant_Garamond, Plus_Jakarta_Sans, Noto_Nastaliq_Urdu } from "next/
 import "./globals.css";
 import { BRAND } from "@/lib/constants";
 import StructuredData from "@/components/StructuredData";
-import Navbar from "@/components/Navbar";
-import CartDrawer from "@/components/CartDrawer";
-import Footer from "@/components/Footer";
-import WhatsAppButton from "@/components/WhatsAppButton";
+import StorefrontChrome from "@/components/StorefrontChrome";
 import { CartProvider } from "@/context/CartContext";
 
 const cormorant = Cormorant_Garamond({
@@ -83,11 +80,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-screen flex flex-col">
         <StructuredData />
         <CartProvider>
-          <Navbar />
-          <main className="flex-1 flex flex-col">{children}</main>
-          <Footer />
-          <WhatsAppButton />
-          <CartDrawer />
+          <StorefrontChrome>{children}</StorefrontChrome>
         </CartProvider>
       </body>
       {process.env.NEXT_PUBLIC_GA_ID && (

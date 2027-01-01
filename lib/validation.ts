@@ -97,6 +97,17 @@ export const adminOrderPatchSchema = z
     message: "Provide at least one field to update.",
   });
 
+export const adminBulkOrderPatchSchema = z.object({
+  orderIds: z.array(z.string().trim().min(1).max(40)).min(1).max(500),
+  status: z.enum(FULFILLMENT_STATUSES),
+  note: z.string().trim().max(300).optional(),
+});
+
+export const adminStockPatchSchema = z.object({
+  sku: z.string().trim().min(1).max(60),
+  stock: z.number().int().min(0).max(100000),
+});
+
 /** Normalize a Pakistani phone number to +923XXXXXXXXX. Returns null if unparseable. */
 export function normalizePkPhone(input: string): string | null {
   const digits = input.replace(/\D/g, "");
