@@ -1,20 +1,11 @@
 import Header from "@/components/Header";
 import WaitlistForm from "@/components/WaitlistForm";
 import BrandPromises from "@/components/BrandPromises";
-import WhatsAppButton from "@/components/WhatsAppButton";
-import Footer from "@/components/Footer";
-import { BRAND, COPY } from "@/lib/constants";
+import { COPY } from "@/lib/constants";
 
 export default function Home() {
   return (
     <>
-      {/* Top strip */}
-      <div className="bg-bottle text-kora">
-        <p className="mx-auto max-w-5xl px-6 py-2 text-center text-[11px] sm:text-xs font-medium tracking-[0.2em] uppercase">
-          {BRAND.dropLabel} • {COPY.topStrip}
-        </p>
-      </div>
-
       <main className="flex-1 flex flex-col items-center w-full">
         <Header />
 
@@ -44,9 +35,6 @@ export default function Home() {
         <WaitlistForm />
         <BrandPromises />
       </main>
-
-      <Footer />
-      <WhatsAppButton />
     </>
   );
 }
