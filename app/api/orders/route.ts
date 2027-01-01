@@ -8,6 +8,7 @@ import {
 } from "@/lib/validation";
 import { Order } from "@/models/Order";
 import { Product } from "@/models/Product";
+import { clientIp, getRateLimiter, tooManyRequests } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
 const FREE_SHIPPING_THRESHOLD = 5000; // PKR
 const SHIPPING_FEE = 250; // PKR
 const PREPAID_DISCOUNT_RATE = 0.05;
+const ORDER_RATE_LIMIT = 5; // per minute per IP
 
 interface Deducted {
   productId: mongoose.Types.ObjectId;
@@ -38,10 +40,54 @@ function generateOrderNumber(): string {
   return `SC-${String(Math.floor(10000 + Math.random() * 90000))}`;
 }
 
+function orderResponse(order: {
+  orderNumber: string;
+  createdAt: Date;
+  payment: {
+    subtotalPkr: number;
+    discountPkr: number;
+    shippingPkr: number;
+    totalPkr: number;
+  };
+}) {
+  return {
+    orderNumber: order.orderNumber,
+    createdAt: order.createdAt,
+    totals: {
+      subtotalPkr: order.payment.subtotalPkr,
+      discountPkr: order.payment.discountPkr,
+      shippingPkr: order.payment.shippingPkr,
+      totalPkr: order.payment.totalPkr,
+    },
+  };
+}
+
 export async function POST(req: Request) {
   try {
+    const rl = await getRateLimiter().check(
+      `orders:${clientIp(req)}`,
+      ORDER_RATE_LIMIT,
+      60_000
+    );
+    if (!rl.allowed) return tooManyRequests(rl.retryAfterSec);
+
     const body = orderSchema.parse(await req.json());
+
+    // Honeypot: real users never see/fill `website`; bots do. Reject silently.
+    if (body.website && body.website.trim().length > 0) {
+      return fail("Invalid request.", 400);
+    }
+
     await connectDB();
+
+    // Idempotency: a retried checkout (same key) returns the existing order
+    // without touching stock again.
+    if (body.idempotencyKey) {
+      const existing = await Order.findOne({
+        idempotencyKey: body.idempotencyKey,
+      }).lean();
+      if (existing) return ok(orderResponse(existing), 200);
+    }
 
     // Aggregate duplicate SKUs so each variant is deducted once.
     const requested = new Map<string, { qty: number; size?: string }>();
@@ -125,6 +171,7 @@ export async function POST(req: Request) {
       try {
         order = await Order.create({
           orderNumber: generateOrderNumber(),
+          idempotencyKey: body.idempotencyKey || undefined,
           customer: {
             name: body.customer.name,
             phone,
@@ -157,18 +204,22 @@ export async function POST(req: Request) {
           typeof err === "object" &&
           err !== null &&
           (err as { code?: number }).code === 11000;
+        // Lost an idempotency race: another request already created this order.
+        // Restore the stock we just deducted and return the winner's order.
+        if (isDup && body.idempotencyKey) {
+          const existing = await Order.findOne({
+            idempotencyKey: body.idempotencyKey,
+          }).lean();
+          if (existing) {
+            await restoreStock(deducted);
+            return ok(orderResponse(existing), 200);
+          }
+        }
         if (!isDup || attempt === 4) throw err;
       }
     }
 
-    return ok(
-      {
-        orderNumber: order!.orderNumber,
-        createdAt: order!.createdAt,
-        totals: { subtotalPkr, discountPkr, shippingPkr, totalPkr },
-      },
-      201
-    );
+    return ok(orderResponse(order!), 201);
   } catch (err) {
     return handleRouteError(err);
   }

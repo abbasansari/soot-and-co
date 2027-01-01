@@ -2,12 +2,22 @@ import { connectDB } from "@/lib/db";
 import { fail, handleRouteError, ok } from "@/lib/apiResponse";
 import { normalizePkPhone, phoneDigits } from "@/lib/validation";
 import { Order } from "@/models/Order";
+import { clientIp, getRateLimiter, tooManyRequests } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const TRACK_RATE_LIMIT = 15; // per minute per IP
+
 export async function GET(req: Request) {
   try {
+    const rl = await getRateLimiter().check(
+      `track:${clientIp(req)}`,
+      TRACK_RATE_LIMIT,
+      60_000
+    );
+    if (!rl.allowed) return tooManyRequests(rl.retryAfterSec);
+
     const { searchParams } = new URL(req.url);
     const orderNumber = searchParams.get("orderNumber")?.trim().toUpperCase();
     const phone = searchParams.get("phone")?.trim();

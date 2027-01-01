@@ -45,6 +45,15 @@ export default function CheckoutForm() {
   const [errors, setErrors] = useState<Partial<Record<keyof CustomerInfo, string>>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // One idempotency key per checkout session: retries/double-taps return the
+  // same order instead of creating a duplicate.
+  const [idempotencyKey] = useState(() =>
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `key-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
+  // Honeypot — invisible to humans, tempting to bots.
+  const [website, setWebsite] = useState("");
 
   const shipping = subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : 250;
   const discount = payment === "bank-transfer" ? Math.round(subtotal * 0.05) : 0;
@@ -84,6 +93,8 @@ export default function CheckoutForm() {
         shipping,
         discount,
         total,
+        idempotencyKey,
+        website,
       });
       sessionStorage.setItem(
         LAST_ORDER_KEY,
@@ -131,6 +142,19 @@ export default function CheckoutForm() {
 
   return (
     <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-5 gap-10">
+      {/* Honeypot: hidden from users, autofilled by spam bots */}
+      <div aria-hidden="true" className="absolute left-[-9999px] top-auto h-px w-px overflow-hidden">
+        <label htmlFor="website">Website</label>
+        <input
+          id="website"
+          name="website"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          value={website}
+          onChange={(e) => setWebsite(e.target.value)}
+        />
+      </div>
       {/* Left: shipping + payment */}
       <div className="lg:col-span-3 space-y-10">
         {/* Shipping form */}

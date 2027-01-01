@@ -46,6 +46,11 @@ const productSchema = new Schema(
 // asks for the same index; declaring it here keeps the guarantee obvious).
 productSchema.index({ "variants.sku": 1 }, { unique: true });
 
+// Compound indexes for the hot catalog query paths:
+// category browsing sorted/filtered by price, and featured merchandising.
+productSchema.index({ category: 1, isActive: 1, pricePkr: 1 });
+productSchema.index({ isFeatured: 1, isActive: 1 });
+
 export type ProductDoc = InferSchemaType<typeof productSchema> & {
   _id: mongoose.Types.ObjectId;
   createdAt: Date;

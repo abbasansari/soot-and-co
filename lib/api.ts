@@ -20,6 +20,10 @@ export interface OrderPayload {
   shipping: number;
   discount: number;
   total: number;
+  /** UUID generated once per checkout session — makes order placement retry-safe. */
+  idempotencyKey?: string;
+  /** Honeypot field — must stay empty; bots that fill it are rejected server-side. */
+  website?: string;
 }
 
 export interface OrderResult {
@@ -65,6 +69,8 @@ export async function placeOrder(payload: OrderPayload): Promise<OrderResult> {
         qty: i.quantity,
         size: i.size,
       })),
+      idempotencyKey: payload.idempotencyKey,
+      website: payload.website,
     }),
   });
 

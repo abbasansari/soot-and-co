@@ -79,6 +79,10 @@ export const orderSchema = z.object({
   }),
   paymentMethod: z.enum(PAYMENT_METHODS),
   items: z.array(orderItemSchema).min(1, "Cart is empty").max(50),
+  /** Client-generated UUID (one per checkout session) for retry-safe COD orders. */
+  idempotencyKey: z.string().trim().min(8).max(128).optional(),
+  /** Honeypot — must always be empty; bots that fill it get silently rejected. */
+  website: z.string().max(200).optional(),
 });
 
 export const adminOrderPatchSchema = z
@@ -87,6 +91,7 @@ export const adminOrderPatchSchema = z
     courier: z.string().trim().max(80).optional(),
     trackingNumber: z.string().trim().max(80).optional(),
     isPaid: z.boolean().optional(),
+    note: z.string().trim().max(300).optional(),
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), {
     message: "Provide at least one field to update.",

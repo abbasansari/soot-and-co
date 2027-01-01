@@ -62,16 +62,38 @@ const fulfillmentSchema = new Schema(
   { _id: false }
 );
 
+const statusHistorySchema = new Schema(
+  {
+    status: {
+      type: String,
+      required: true,
+      enum: FULFILLMENT_STATUSES as unknown as string[],
+    },
+    note: { type: String, trim: true, maxlength: 300 },
+    at: { type: Date, required: true, default: Date.now },
+  },
+  { _id: false }
+);
+
 const orderSchema = new Schema(
   {
     orderNumber: { type: String, required: true, unique: true, index: true, trim: true },
+    // Client-generated UUID, one per checkout session. Sparse+unique so legacy
+    // orders without a key never collide; retries return the existing order.
+    idempotencyKey: { type: String, trim: true, maxlength: 128 },
     customer: { type: customerSchema, required: true },
     items: { type: [orderItemSchema], required: true },
     payment: { type: paymentSchema, required: true },
     fulfillment: { type: fulfillmentSchema, required: true, default: () => ({ status: "PENDING" }) },
+    statusHistory: {
+      type: [statusHistorySchema],
+      default: () => [{ status: "PENDING", note: "Order placed", at: new Date() }],
+    },
   },
   { timestamps: true }
 );
+
+orderSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });
 
 export type OrderDoc = InferSchemaType<typeof orderSchema> & {
   _id: mongoose.Types.ObjectId;
