@@ -40,7 +40,9 @@ export const COPY = {
 } as const;
 
 export const LINKS = {
-  whatsapp: "https://wa.me/92XXXXXXXXXX",
+  whatsapp:
+    "https://wa.me/923334137679?text=Assalam-o-Alaikum%20Soot%20%26%20Co.%2C%20I%20would%20like%20to%20inquire%20about%20your%20upcoming%20Summer%202027%20collection.",
+  whatsappNumber: "+92 333 4137679",
   instagram: "https://instagram.com/sootandco",
   tiktok: "https://tiktok.com/@sootandco",
 } as const;
