@@ -31,6 +31,12 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "newest", label: "Newest" },
 ];
 
+const QUICK_CATEGORY_PILLS: ProductCategory[] = [
+  "Egyptian Cotton",
+  "Summer Wash & Wear",
+  "Pure Lawn / Malmal",
+];
+
 function isUnstitched(product: Product): boolean {
   return product.sizes.some((size) => size.value === "unstitched-4.5m");
 }
@@ -170,6 +176,19 @@ export default function ShopBrowser({
           >
             Reset Filters
           </Link>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+            <span className="text-xs text-charcoal/50">Quick jumps:</span>
+            {QUICK_CATEGORY_PILLS.map((item) => (
+              <Link
+                key={item}
+                href={filterHref(item, "all", "featured")}
+                scroll={false}
+                className="rounded-full border border-brass/40 px-3.5 py-1.5 text-xs font-medium text-charcoal/75 transition-colors hover:border-bottle hover:text-bottle"
+              >
+                {item}
+              </Link>
+            ))}
+          </div>
         </div>
       ) : (
         <ul className="mt-6 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-10">

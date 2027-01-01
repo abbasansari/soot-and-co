@@ -14,6 +14,12 @@ const CATEGORIES: (ProductCategory | "All")[] = [
   "Festive & Eid",
 ];
 
+const QUICK_CATEGORY_PILLS: ProductCategory[] = [
+  "Egyptian Cotton",
+  "Summer Wash & Wear",
+  "Pure Lawn / Malmal",
+];
+
 const SIZE_OPTIONS = ["S", "M", "L", "XL"] as const;
 
 type SortKey = "featured" | "price-asc" | "price-desc";
@@ -179,6 +185,19 @@ export default function CollectionBrowser({
           >
             Reset Filters
           </button>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+            <span className="text-xs text-charcoal/50">Quick jumps:</span>
+            {QUICK_CATEGORY_PILLS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setCategory(item)}
+                className="min-h-9 rounded-full border border-brass/40 px-3.5 py-1.5 text-xs font-medium text-charcoal/75 transition-colors hover:border-bottle hover:text-bottle"
+              >
+                {item}
+              </button>
+            ))}
+          </div>
         </div>
       ) : (
         <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-3 xl:grid-cols-4">

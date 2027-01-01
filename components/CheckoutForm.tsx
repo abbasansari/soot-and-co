@@ -9,20 +9,105 @@ import { placeOrder, type PaymentMethod } from "@/lib/api";
 import { FREE_DELIVERY_THRESHOLD, formatPKR } from "@/lib/mockProducts";
 import type { CustomerInfo } from "@/lib/api";
 
-const CITIES = [
-  "Lahore",
-  "Karachi",
-  "Islamabad",
-  "Rawalpindi",
-  "Faisalabad",
-  "Multan",
-  "Peshawar",
-  "Gujrat",
-  "Sialkot",
-  "Other",
+// Delivery coverage grouped by the couriers we ship through nationwide.
+const CITY_GROUPS: { label: string; cities: string[] }[] = [
+  {
+    label: "TCS Hubs",
+    cities: [
+      "Lahore",
+      "Karachi",
+      "Islamabad",
+      "Rawalpindi",
+      "Faisalabad",
+      "Multan",
+      "Peshawar",
+      "Sialkot",
+      "Gujrat",
+      "Sargodha",
+      "Gujranwala",
+      "Mardan",
+      "Abbottabad",
+      "Kasur",
+      "Okara",
+      "Sukkur",
+      "Hyderabad",
+      "Dera Ghazi Khan",
+      "Bahawalpur",
+    ],
+  },
+  {
+    label: "Leopards Hubs",
+    cities: [
+      "Lahore",
+      "Karachi",
+      "Islamabad",
+      "Rawalpindi",
+      "Faisalabad",
+      "Multan",
+      "Peshawar",
+      "Sialkot",
+      "Gujrat",
+      "Sargodha",
+      "Hyderabad",
+      "Mirpur",
+      "Jhelum",
+      "Sheikhupura",
+      "Bahawalnagar",
+      "Rahim Yar Khan",
+    ],
+  },
+  {
+    label: "PostEx Hubs",
+    cities: [
+      "Karachi",
+      "Lahore",
+      "Islamabad",
+      "Rawalpindi",
+      "Faisalabad",
+      "Multan",
+      "Peshawar",
+      "Sialkot",
+      "Gujrat",
+      "Sargodha",
+      "Sukkur",
+      "Nawabshah",
+      "Jacobabad",
+      "Quetta",
+      "Gilgit",
+    ],
+  },
+  {
+    label: "Trax Hubs",
+    cities: [
+      "Lahore",
+      "Karachi",
+      "Islamabad",
+      "Rawalpindi",
+      "Faisalabad",
+      "Multan",
+      "Peshawar",
+      "Gujrat",
+      "Sargodha",
+      "Sialkot",
+      "Khanewal",
+      "Vehari",
+      "Sahiwal",
+    ],
+  },
+  {
+    label: "Other Cities",
+    cities: ["Other"],
+  },
 ];
 
 const PHONE_RE = /^03\d{2}-?\d{7}$/;
+
+/** Formats raw input as 03XX-XXXXXXX while the user types. */
+function formatPkPhone(raw: string): string {
+  const digits = raw.replace(/\D/g, "").slice(0, 11);
+  if (digits.length <= 4) return digits;
+  return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+}
 const LAST_ORDER_KEY = "sootco-last-order";
 
 const inputCls =
@@ -61,6 +146,9 @@ export default function CheckoutForm() {
 
   const set = (key: keyof CustomerInfo) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  const setPhone = (e: React.ChangeEvent<HTMLInputElement>) =>
+    setForm((f) => ({ ...f, phone: formatPkPhone(e.target.value) }));
 
   function validate(): boolean {
     const next: typeof errors = {};
@@ -168,7 +256,7 @@ export default function CheckoutForm() {
             </div>
             <div>
               <label htmlFor="phone" className={labelCls}>Phone</label>
-              <input id="phone" className={inputCls} placeholder="03XX-XXXXXXX" inputMode="tel" value={form.phone} onChange={set("phone")} autoComplete="tel" />
+              <input id="phone" className={inputCls} placeholder="03XX-XXXXXXX" inputMode="tel" value={form.phone} onChange={setPhone} autoComplete="tel" />
               {errors.phone && <p className="mt-1 text-xs text-red-700">{errors.phone}</p>}
             </div>
             <div>
@@ -180,11 +268,18 @@ export default function CheckoutForm() {
               <label htmlFor="city" className={labelCls}>City</label>
               <select id="city" className={inputCls} value={form.city} onChange={set("city")}>
                 <option value="">Select city</option>
-                {CITIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                {CITY_GROUPS.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.cities.map((c) => (
+                      <option key={`${group.label}-${c}`} value={c}>{c}</option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
               {errors.city && <p className="mt-1 text-xs text-red-700">{errors.city}</p>}
+              <p className="mt-1.5 text-[11px] text-charcoal/50">
+                We ship nationwide via TCS, Leopards, PostEx &amp; Trax — most orders arrive in 2–4 working days.
+              </p>
             </div>
             <div>
               <label htmlFor="address" className={labelCls}>Complete Delivery Address</label>
