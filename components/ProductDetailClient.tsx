@@ -206,6 +206,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
       <FabricSpecs
         gsm={product.gsm}
         weightNote={product.weightNote}
+        weaveNote={product.weaveNote}
         cutLength={product.cutLength}
         careNotes={product.careNotes}
       />

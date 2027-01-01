@@ -15,11 +15,112 @@ export const PRODUCT_CATEGORIES = [
 
 export const VARIANT_SIZES = [
   "Unstitched 4.5m",
+  "Unstitched 4.75m",
   "S",
   "M",
   "L",
   "XL",
 ] as const;
+
+export const PRODUCT_COLLECTION_TYPES = ["unstitched", "stitched"] as const;
+export type ProductCollectionType = (typeof PRODUCT_COLLECTION_TYPES)[number];
+
+const imageUrlSchema = z
+  .string()
+  .trim()
+  .max(600)
+  .refine((value) => value === "" || /^https?:\/\//.test(value), {
+    message: "Image URLs must start with http:// or https://",
+  });
+
+const productVariantInputSchema = z.object({
+  sku: z.string().trim().min(1, "SKU is required").max(60),
+  colorName: z.string().trim().min(1, "Color name is required").max(60),
+  colorHex: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/, "Use a hex color like #B89B72"),
+  size: z.enum(VARIANT_SIZES),
+  stock: z.number().int().min(0).max(100000),
+});
+
+/** Whole-PKR pricing: integers only, compare-at price must exceed the sale price. */
+function assertUniqueSkus(
+  variants: Array<{ sku: string }>,
+  ctx: z.RefinementCtx
+) {
+  const seen = new Set<string>();
+  variants.forEach((variant, index) => {
+    const sku = variant.sku.toLowerCase();
+    if (seen.has(sku)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["variants", index, "sku"],
+        message: `SKU "${variant.sku}" is used more than once in this product.`,
+      });
+    }
+    seen.add(sku);
+  });
+}
+
+const adminProductFields = {
+  name: z.string().trim().min(2, "Title is required").max(160),
+  slug: z
+    .string()
+    .trim()
+    .max(200)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug must be lowercase letters, numbers, and dashes")
+    .optional()
+    .or(z.literal("")),
+  urduName: z.string().trim().max(200).optional().or(z.literal("")),
+  category: z.enum(PRODUCT_CATEGORIES),
+  collectionType: z.enum(PRODUCT_COLLECTION_TYPES).optional(),
+  pricePkr: z.number().int().min(0).max(100_000_000),
+  compareAtPricePkr: z
+    .number()
+    .int()
+    .min(0)
+    .max(100_000_000)
+    .optional()
+    .nullable(),
+  description: z.string().trim().min(10, "Description is required").max(4000),
+  gsm: z.string().trim().max(20).optional().or(z.literal("")),
+  weave: z.string().trim().max(200).optional().or(z.literal("")),
+  cutLength: z.string().trim().max(60).optional().or(z.literal("")),
+  images: z.array(imageUrlSchema).max(12).optional(),
+  isActive: z.boolean().optional(),
+  isFeatured: z.boolean().optional(),
+  variants: z.array(productVariantInputSchema).min(1, "Add at least one variant.").max(200),
+};
+
+function refineProductPayload(
+  value: { pricePkr?: number; compareAtPricePkr?: number | null; variants?: Array<{ sku: string }> },
+  ctx: z.RefinementCtx
+) {
+  if (value.variants) assertUniqueSkus(value.variants, ctx);
+  if (
+    typeof value.compareAtPricePkr === "number" &&
+    typeof value.pricePkr === "number" &&
+    value.compareAtPricePkr > 0 &&
+    value.compareAtPricePkr <= value.pricePkr
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["compareAtPricePkr"],
+      message: "Compare-at price must be higher than the price.",
+    });
+  }
+}
+
+export const adminProductSchema = z
+  .object(adminProductFields)
+  .superRefine((value, ctx) => refineProductPayload(value, ctx));
+
+/** Partial updates are merged field-by-field, so cross-field rules only apply when both sides are sent. */
+export const adminProductPatchSchema = z
+  .object(adminProductFields)
+  .partial()
+  .superRefine((value, ctx) => refineProductPayload(value, ctx));
 
 export const PAYMENT_METHODS = [
   "COD",

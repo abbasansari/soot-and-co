@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import type { Product } from "@/lib/types";
 import { formatPKR, getFabricLabel } from "@/lib/mockProducts";
@@ -14,8 +15,10 @@ const BADGE_STYLES: Record<NonNullable<Product["badge"]>, string> = {
 
 export default function ProductCard({ product }: { product: Product }) {
   const [activeVariant, setActiveVariant] = useState(0);
+  const [imageFailed, setImageFailed] = useState(false);
   const variant = product.variants[activeVariant] ?? product.variants[0];
   const fabricLabel = getFabricLabel(product);
+  const image = product.images[0];
 
   return (
     <article className="group flex flex-col">
@@ -24,20 +27,33 @@ export default function ProductCard({ product }: { product: Product }) {
         className="relative block aspect-[4/5] overflow-hidden rounded-lg border border-brass/25 bg-sand"
         aria-label={product.name}
       >
-        {/* Placeholder "fabric" surface tinted by the active swatch */}
-        <div
-          className="absolute inset-0 fabric-grain transition-colors duration-300"
-          style={{
-            background: `linear-gradient(160deg, ${variant.hex}55 0%, #F1ECE3 55%, #E7DDCB 100%)`,
-          }}
-          aria-hidden="true"
-        />
-        <div
-          className="absolute inset-0 flex items-center justify-center font-serif text-5xl text-charcoal/10 select-none"
-          aria-hidden="true"
-        >
-          س
-        </div>
+        {image && !imageFailed ? (
+          <Image
+            src={image}
+            alt={product.name}
+            fill
+            sizes="(min-width: 1024px) 25vw, 50vw"
+            className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            onError={() => setImageFailed(true)}
+          />
+        ) : (
+          <>
+            {/* Placeholder "fabric" surface tinted by the active swatch */}
+            <div
+              className="absolute inset-0 fabric-grain transition-colors duration-300"
+              style={{
+                background: `linear-gradient(160deg, ${variant.hex}55 0%, #F1ECE3 55%, #E7DDCB 100%)`,
+              }}
+              aria-hidden="true"
+            />
+            <div
+              className="absolute inset-0 flex items-center justify-center font-serif text-5xl text-charcoal/10 select-none"
+              aria-hidden="true"
+            >
+              س
+            </div>
+          </>
+        )}
 
         {product.badge && (
           <span

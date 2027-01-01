@@ -3,12 +3,13 @@ import { Ruler } from "lucide-react";
 interface Props {
   gsm?: number;
   weightNote?: string;
+  weaveNote?: string;
   cutLength?: string;
   careNotes: string[];
 }
 
-export default function FabricSpecs({ gsm, weightNote, cutLength, careNotes }: Props) {
-  const hasSpecs = gsm || weightNote || cutLength || careNotes.length > 0;
+export default function FabricSpecs({ gsm, weightNote, weaveNote, cutLength, careNotes }: Props) {
+  const hasSpecs = gsm || weightNote || weaveNote || cutLength || careNotes.length > 0;
   if (!hasSpecs) return null;
 
   const sections = [
@@ -18,6 +19,7 @@ export default function FabricSpecs({ gsm, weightNote, cutLength, careNotes }: P
         <>
           {gsm && <p>• {gsm} GSM weave</p>}
           {weightNote && <p>• {weightNote}</p>}
+          {weaveNote && <p>• {weaveNote}</p>}
           <p>• 100% premium cotton — breathable for May–August heat</p>
         </>
       ),

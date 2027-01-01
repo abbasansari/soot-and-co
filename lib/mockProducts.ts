@@ -242,14 +242,18 @@ export const URDU_CATEGORY_TAGLINES: Record<ProductCategory, string> = {
   "Festive & Eid": "عید و تہوار کی نفاست",
 };
 
-export function getUrduTagline(product: Product): string {
-  return URDU_CATEGORY_TAGLINES[product.category];
+export function getFabricLabel(product: Product): string {
+  const isUnstitched = (value: string) => value.startsWith("unstitched");
+  const hasUnstitched = product.sizes.some((s) => isUnstitched(s.value));
+  const hasStitched = product.sizes.some((s) => !isUnstitched(s.value));
+  if (hasUnstitched && hasStitched) return "Unstitched + Stitched";
+  if (hasUnstitched) {
+    const cut = product.sizes.find((s) => isUnstitched(s.value))?.label;
+    return cut ? `${cut} Cut` : "Unstitched Cut";
+  }
+  return "Stitched S–XL";
 }
 
-export function getFabricLabel(product: Product): string {
-  const hasUnstitched = product.sizes.some((s) => s.value === "unstitched-4.5m");
-  const hasStitched = product.sizes.some((s) => s.value !== "unstitched-4.5m");
-  if (hasUnstitched && hasStitched) return "4.5m Unstitched + Stitched";
-  if (hasUnstitched) return "4.5m Unstitched";
-  return "Stitched S–XL";
+export function getUrduTagline(product: Product): string {
+  return product.urduName?.trim() || URDU_CATEGORY_TAGLINES[product.category];
 }

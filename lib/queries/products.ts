@@ -9,6 +9,8 @@ import {
 import type {
   Product as CatalogProduct,
   ProductCategory,
+  ProductCollection,
+  ProductCollectionKind,
   ProductVariant,
   SizeOption,
 } from "@/lib/types";
@@ -25,7 +27,8 @@ const CATEGORY_LABELS: Record<DbCategory, ProductCategory> = {
 };
 
 export type CatalogSort = "featured" | "price-asc" | "price-desc" | "newest";
-export type ProductCollection = "unstitched" | "stitched";
+
+export type { ProductCollection } from "@/lib/types";
 
 interface ProductVariantRow {
   sku: string;
@@ -69,17 +72,35 @@ function toSizeOption(size: string): SizeOption {
   );
 }
 
+function isUnstitchedSize(size: string): boolean {
+  return toSizeOption(size).value === "unstitched-4.5m" || size.startsWith("Unstitched");
+}
+
+/**
+ * Products created before `collectionType` existed have no stored value, so we
+ * fall back to the variant sizes they actually sell. A product carrying both
+ * unstitched and stitched sizes is reported as "both".
+ */
+function resolveCollectionType(product: ProductDoc): ProductCollectionKind {
+  const sizes = (product.variants ?? []).map((variant) => variant.size);
+  const hasUnstitched = sizes.some(isUnstitchedSize);
+  const hasStitched = sizes.some((size) => !isUnstitchedSize(size));
+
+  if (hasUnstitched && hasStitched) return "both";
+  if (hasUnstitched) return "unstitched";
+  if (hasStitched) return "stitched";
+
+  const stored = (product as { collectionType?: string }).collectionType;
+  return stored === "stitched" ? "stitched" : "unstitched";
+}
+
 function matchesCollection(
   variants: ProductVariantRow[],
   collection: ProductCollection | undefined
 ): boolean {
   if (!collection) return true;
-  const hasUnstitched = variants.some(
-    (variant) => toSizeOption(variant.size).value === "unstitched-4.5m"
-  );
-  const hasStitched = variants.some(
-    (variant) => toSizeOption(variant.size).value !== "unstitched-4.5m"
-  );
+  const hasUnstitched = variants.some((variant) => isUnstitchedSize(variant.size));
+  const hasStitched = variants.some((variant) => !isUnstitchedSize(variant.size));
   return collection === "unstitched" ? hasUnstitched : hasStitched;
 }
 
@@ -90,6 +111,10 @@ function toCatalogProduct(product: ProductDoc): CatalogProduct {
   >();
   const sizes = new Map<string, SizeOption>();
   const images = new Set<string>();
+
+  for (const image of (product as { images?: string[] }).images ?? []) {
+    if (image) images.add(image);
+  }
 
   for (const variant of product.variants) {
     const sizeOption = toSizeOption(variant.size);
@@ -114,6 +139,8 @@ function toCatalogProduct(product: ProductDoc): CatalogProduct {
     })
   );
   const totalStock = uiVariants.reduce((sum, variant) => sum + variant.stock, 0);
+  const gsm = product.gsm ? Number(product.gsm) || undefined : undefined;
+  const compareAtPrice = (product as { compareAtPricePkr?: number | null }).compareAtPricePkr;
 
   return {
     id: String(product._id),
@@ -123,10 +150,16 @@ function toCatalogProduct(product: ProductDoc): CatalogProduct {
     category: CATEGORY_LABELS[product.category as DbCategory],
     description: product.description,
     price: product.pricePkr,
+    compareAtPrice:
+      typeof compareAtPrice === "number" && compareAtPrice > product.pricePkr
+        ? compareAtPrice
+        : undefined,
     currency: "PKR",
-    gsm: product.gsm ? Number(product.gsm) || undefined : undefined,
-    weightNote: product.gsm ? `${product.gsm} GSM` : undefined,
+    gsm,
+    weightNote: gsm ? `${gsm} GSM` : undefined,
+    weaveNote: (product as { weave?: string }).weave || undefined,
     cutLength: product.cutLength ?? undefined,
+    collectionType: resolveCollectionType(product),
     careNotes: splitCareNotes(product.careNotes),
     variants: uiVariants,
     sizes: Array.from(sizes.values()),

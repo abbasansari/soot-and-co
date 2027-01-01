@@ -4,6 +4,10 @@ export type ProductCategory =
   | "Pure Lawn / Malmal"
   | "Festive & Eid";
 
+export type ProductCollection = "unstitched" | "stitched";
+/** "both" means the product sells unstitched and stitched sizes together. */
+export type ProductCollectionKind = ProductCollection | "both";
+
 export interface ProductVariant {
   colorName: string;
   hex: string;
@@ -50,7 +54,9 @@ export interface Product {
   currency: "PKR";
   gsm?: number;
   weightNote?: string;
+  weaveNote?: string;
   cutLength?: string;
+  collectionType?: ProductCollectionKind;
   careNotes: string[];
   variants: ProductVariant[];
   sizes: SizeOption[];
