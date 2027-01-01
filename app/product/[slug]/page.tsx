@@ -4,37 +4,31 @@ import type { Metadata } from "next";
 import { ChevronRight } from "lucide-react";
 import ProductDetailClient from "@/components/ProductDetailClient";
 import ProductCard from "@/components/ProductCard";
-import { getProductBySlug, mockProducts, formatPKR } from "@/lib/mockProducts";
+import {
+  getCachedProductBySlug,
+  getCachedRelatedProducts,
+} from "@/lib/queries/products";
 
-export function generateStaticParams() {
-  return mockProducts.map((p) => ({ slug: p.slug }));
-}
-
-export const dynamicParams = false;
-
-type Props = { params: Promise<{ slug: string }> };
+type Props = {
+  params: Promise<{ slug: string }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
+  const product = await getCachedProductBySlug(slug);
   if (!product) return { title: "Product Not Found" };
   return {
     title: product.name,
-    description: `${product.name} — ${product.category} for men. ${product.weightNote ?? ""} ${formatPKR(product.price)}. Unstitched & stitched options, delivered nationwide across Pakistan.`,
+    description: `${product.name} — ${product.category} for men. ${product.weightNote ?? ""} PKR ${product.price.toLocaleString("en-PK")}. Unstitched & stitched options, delivered nationwide across Pakistan.`,
   };
 }
 
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
+  const product = await getCachedProductBySlug(slug);
   if (!product) notFound();
 
-  const related = mockProducts
-    .filter((p) => p.id !== product.id)
-    .sort((a, b) =>
-      a.category === product.category ? -1 : b.category === product.category ? 1 : 0
-    )
-    .slice(0, 4);
+  const related = await getCachedRelatedProducts(product);
 
   return (
     <main className="flex-1 w-full">
@@ -80,9 +74,9 @@ export default async function ProductPage({ params }: Props) {
           <h2 className="font-serif text-3xl text-charcoal">Complete the Look</h2>
         </div>
         <ul className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-10">
-          {related.map((p) => (
-            <li key={p.id}>
-              <ProductCard product={p} />
+          {related.map((relatedProduct) => (
+            <li key={relatedProduct.id}>
+              <ProductCard product={relatedProduct} />
             </li>
           ))}
         </ul>

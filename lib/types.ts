@@ -55,6 +55,7 @@ export interface Product {
   variants: ProductVariant[];
   sizes: SizeOption[];
   images: string[];
+  createdAt?: Date;
   badge?: "Best Seller" | "New Drop" | "Sale" | "Limited";
   stockStatus?: "in-stock" | "low-stock" | "out-of-stock";
 }

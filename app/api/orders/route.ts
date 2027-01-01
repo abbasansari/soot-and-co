@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { after } from "next/server";
 import { connectDB } from "@/lib/db";
 import { fail, handleRouteError, ok } from "@/lib/apiResponse";
 import {
@@ -9,6 +10,7 @@ import {
 import { Order } from "@/models/Order";
 import { Product } from "@/models/Product";
 import { clientIp, getRateLimiter, tooManyRequests } from "@/lib/rateLimit";
+import { sendOrderNotifications } from "@/lib/notifications";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -219,7 +221,18 @@ export async function POST(req: Request) {
       }
     }
 
-    return ok(orderResponse(order!), 201);
+    // Non-blocking notifications: respond first, then deliver email/WhatsApp.
+    // In production, replace this fire-and-forget hook with an Inngest or BullMQ job.
+    const createdOrder = order!;
+    after(async () => {
+      try {
+        await sendOrderNotifications(createdOrder);
+      } catch (err) {
+        console.error("[notifications] Post-order notification failed:", err);
+      }
+    });
+
+    return ok(orderResponse(createdOrder), 201);
   } catch (err) {
     return handleRouteError(err);
   }

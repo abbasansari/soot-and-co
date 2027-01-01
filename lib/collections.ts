@@ -1,24 +1,10 @@
-import { mockProducts } from "./mockProducts";
 import type { Product } from "./types";
+import { getCachedProducts, type ProductCollection } from "./queries/products";
 
-export type ProductCollection = "unstitched" | "stitched";
-
-const UNSTITCHED_SIZE_VALUE = "unstitched-4.5m";
-
-function hasUnstitchedCut(product: Product): boolean {
-  return product.sizes.some((size) => size.value === UNSTITCHED_SIZE_VALUE);
-}
-
-function hasStitchedCut(product: Product): boolean {
-  return product.sizes.some((size) => size.value !== UNSTITCHED_SIZE_VALUE);
-}
+export type { ProductCollection };
 
 export async function getCollectionProducts(
   collection: ProductCollection
 ): Promise<Product[]> {
-  const products = mockProducts.filter((product) =>
-    collection === "unstitched" ? hasUnstitchedCut(product) : hasStitchedCut(product)
-  );
-
-  return [...products];
+  return getCachedProducts({ collection, sort: "featured" });
 }

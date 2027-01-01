@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import ProductCard from "@/components/ProductCard";
-import { mockProducts } from "@/lib/mockProducts";
+import type { CatalogSort } from "@/lib/queries/products";
 import type { Product, ProductCategory } from "@/lib/types";
 
 const CATEGORIES: (ProductCategory | "All")[] = [
@@ -16,7 +16,7 @@ const CATEGORIES: (ProductCategory | "All")[] = [
 ];
 
 type CutFilter = "all" | "unstitched" | "stitched";
-type SortKey = "featured" | "price-asc" | "price-desc" | "newest";
+type SortKey = CatalogSort;
 
 const CUT_OPTIONS: { value: CutFilter; label: string }[] = [
   { value: "all", label: "All" },
@@ -31,83 +31,80 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "newest", label: "Newest" },
 ];
 
-function isUnstitched(p: Product): boolean {
-  return p.sizes.some((s) => s.value === "unstitched-4.5m");
+function isUnstitched(product: Product): boolean {
+  return product.sizes.some((size) => size.value === "unstitched-4.5m");
 }
 
-function isStitched(p: Product): boolean {
-  return p.sizes.some((s) => s.value !== "unstitched-4.5m");
+function isStitched(product: Product): boolean {
+  return product.sizes.some((size) => size.value !== "unstitched-4.5m");
 }
 
-export default function ShopBrowser() {
+interface ShopBrowserProps {
+  products: Product[];
+  category: ProductCategory | "All";
+  cut: CutFilter;
+  sort: SortKey;
+}
+
+export default function ShopBrowser({
+  products,
+  category,
+  cut,
+  sort,
+}: ShopBrowserProps) {
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-
-  const categoryParam = searchParams.get("category");
-  const activeCategory = (CATEGORIES as string[]).includes(categoryParam ?? "")
-    ? (categoryParam as ProductCategory | "All")
-    : "All";
-
-  const [cut, setCut] = useState<CutFilter>("all");
-  const [sort, setSort] = useState<SortKey>("featured");
-
-  const products = useMemo(() => {
-    let list = [...mockProducts];
-
-    if (activeCategory !== "All") {
-      list = list.filter((p) => p.category === activeCategory);
+  const filteredProducts = useMemo(() => {
+    let list = [...products];
+    if (category !== "All") {
+      list = list.filter((product) => product.category === category);
     }
     if (cut === "unstitched") list = list.filter(isUnstitched);
     if (cut === "stitched") list = list.filter(isStitched);
 
-    switch (sort) {
-      case "price-asc":
-        list.sort((a, b) => a.price - b.price);
-        break;
-      case "price-desc":
-        list.sort((a, b) => b.price - a.price);
-        break;
-      case "newest":
-        list.reverse();
-        break;
+    if (sort === "price-asc") {
+      list.sort((a, b) => a.price - b.price);
+    } else if (sort === "price-desc") {
+      list.sort((a, b) => b.price - a.price);
+    } else if (sort === "newest") {
+      list.sort((a, b) => {
+        const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        return bTime - aTime;
+      });
     }
+
     return list;
-  }, [activeCategory, cut, sort]);
+  }, [category, cut, products, sort]);
 
-  function selectCategory(cat: ProductCategory | "All") {
-    const params = new URLSearchParams(searchParams.toString());
-    if (cat === "All") params.delete("category");
-    else params.set("category", cat);
-    const qs = params.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
-  }
-
-  function resetFilters() {
-    setCut("all");
-    setSort("featured");
-    router.replace(pathname, { scroll: false });
+  function filterHref(nextCategory: ProductCategory | "All", nextCut: CutFilter, nextSort: SortKey) {
+    const params = new URLSearchParams();
+    if (nextCategory !== "All") params.set("category", nextCategory);
+    if (nextCut !== "all") params.set("cut", nextCut);
+    if (nextSort !== "featured") params.set("sort", nextSort);
+    const query = params.toString();
+    return query ? `/shop?${query}` : "/shop";
   }
 
   return (
     <div>
       {/* Category pills */}
       <nav aria-label="Filter by category" className="flex flex-wrap justify-center gap-2">
-        {CATEGORIES.map((cat) => {
-          const active = cat === activeCategory;
+        {CATEGORIES.map((item) => {
+          const active = item === category;
           return (
-            <button
-              key={cat}
-              onClick={() => selectCategory(cat)}
-              aria-pressed={active}
+            <Link
+              key={item}
+              href={filterHref(item, cut, sort)}
+              scroll={false}
+              aria-current={active ? "true" : undefined}
               className={`rounded-full border px-4 py-2 text-xs sm:text-sm font-medium tracking-wide transition-colors ${
                 active
                   ? "bg-bottle text-kora border-bottle"
                   : "bg-transparent text-charcoal/75 border-brass/40 hover:border-bottle hover:text-bottle"
               }`}
             >
-              {cat}
-            </button>
+              {item}
+            </Link>
           );
         })}
       </nav>
@@ -119,19 +116,20 @@ export default function ShopBrowser() {
           aria-label="Filter by cut"
           className="inline-flex rounded-md border border-brass/40 overflow-hidden self-start"
         >
-          {CUT_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              onClick={() => setCut(opt.value)}
-              aria-pressed={cut === opt.value}
+          {CUT_OPTIONS.map((option) => (
+            <Link
+              key={option.value}
+              href={filterHref(category, option.value, sort)}
+              scroll={false}
+              aria-current={cut === option.value ? "true" : undefined}
               className={`px-4 py-2 text-xs sm:text-sm font-medium transition-colors ${
-                cut === opt.value
+                cut === option.value
                   ? "bg-bottle text-kora"
                   : "bg-transparent text-charcoal/70 hover:bg-sand"
-              } ${opt.value !== "all" ? "border-l border-brass/40" : ""}`}
+              } ${option.value !== "all" ? "border-l border-brass/40" : ""}`}
             >
-              {opt.label}
-            </button>
+              {option.label}
+            </Link>
           ))}
         </div>
 
@@ -139,12 +137,15 @@ export default function ShopBrowser() {
           <span className="whitespace-nowrap">Sort</span>
           <select
             value={sort}
-            onChange={(e) => setSort(e.target.value as SortKey)}
+            onChange={(event) => {
+              const nextSort = event.target.value as SortKey;
+              router.push(filterHref(category, cut, nextSort), { scroll: false });
+            }}
             className="rounded-md border border-brass/40 bg-kora px-3 py-2 text-sm text-charcoal focus:outline-none focus:ring-1 focus:ring-bottle"
           >
-            {SORT_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
+            {SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
               </option>
             ))}
           </select>
@@ -152,27 +153,27 @@ export default function ShopBrowser() {
       </div>
 
       <p className="mt-6 text-xs text-charcoal/50">
-        {products.length} {products.length === 1 ? "piece" : "pieces"}
-        {activeCategory !== "All" ? ` in ${activeCategory}` : ""}
+        {filteredProducts.length} {filteredProducts.length === 1 ? "piece" : "pieces"}
+        {category !== "All" ? ` in ${category}` : ""}
       </p>
 
       {/* Grid */}
-      {products.length === 0 ? (
+      {filteredProducts.length === 0 ? (
         <div className="mt-10 rounded-lg border border-brass/30 bg-sand/50 px-6 py-16 text-center">
           <p className="font-serif text-2xl text-charcoal">No pieces match your filters</p>
           <p className="mt-2 text-sm text-charcoal/60">
             Try a different fabric or reset everything to see the full collection.
           </p>
-          <button
-            onClick={resetFilters}
-            className="mt-6 rounded-md bg-bottle text-kora px-6 py-3 text-sm font-medium tracking-wide hover:bg-bottle/90 transition-colors"
+          <Link
+            href="/shop"
+            className="mt-6 inline-block rounded-md bg-bottle text-kora px-6 py-3 text-sm font-medium tracking-wide hover:bg-bottle/90 transition-colors"
           >
             Reset Filters
-          </button>
+          </Link>
         </div>
       ) : (
         <ul className="mt-6 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-10">
-          {products.map((product) => (
+          {filteredProducts.map((product) => (
             <li key={product.id}>
               <ProductCard product={product} />
             </li>
