@@ -20,21 +20,23 @@ export default function Home() {
 
         {/* Hero */}
         <section className="w-full max-w-3xl mx-auto px-6 pt-10 sm:pt-14 pb-12 text-center">
-          <h2
-            dir="rtl"
-            lang="ur"
-            className="font-urdu text-4xl sm:text-5xl md:text-6xl leading-[2.4] sm:leading-[2.2] text-charcoal fade-in-up fade-in-up-delay-2"
-          >
-            {COPY.heroUrduHeadline}
-          </h2>
-          <p
-            dir="rtl"
-            lang="ur"
-            className="font-urdu text-xl sm:text-2xl leading-[2.4] text-bottle mt-4 fade-in-up fade-in-up-delay-3"
-          >
-            {COPY.heroUrduSubline}
-          </p>
-          <p className="mt-8 font-serif text-base sm:text-lg italic text-charcoal/70 max-w-xl mx-auto leading-relaxed fade-in-up fade-in-up-delay-4">
+          <div className="flex flex-col items-center gap-6 md:gap-8">
+            <h2
+              dir="rtl"
+              lang="ur"
+              className="font-urdu text-4xl sm:text-5xl md:text-6xl leading-[2.6] sm:leading-[2.4] text-charcoal fade-in-up fade-in-up-delay-2"
+            >
+              {COPY.heroUrduHeadline}
+            </h2>
+            <p
+              dir="rtl"
+              lang="ur"
+              className="font-urdu text-xl sm:text-2xl leading-[2.6] sm:leading-[2.4] text-bottle fade-in-up fade-in-up-delay-3"
+            >
+              {COPY.heroUrduSubline}
+            </p>
+          </div>
+          <p className="mt-6 md:mt-8 font-serif text-base sm:text-lg italic text-charcoal/70 max-w-xl mx-auto leading-relaxed fade-in-up fade-in-up-delay-4">
             {COPY.heroEnglishSubtitle}
           </p>
         </section>
