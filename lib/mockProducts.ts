@@ -33,7 +33,7 @@ export const mockProducts: Product[] = [
     ],
     sizes: ALL_SIZES,
     images: ["/images/products/ec-001.jpg"],
-    badge: "Bestseller",
+    badge: "Best Seller",
     stockStatus: "in-stock",
   },
   {
@@ -85,7 +85,7 @@ export const mockProducts: Product[] = [
     ],
     sizes: STITCHED_SIZES,
     images: ["/images/products/ww-001.jpg"],
-    badge: "Bestseller",
+    badge: "Best Seller",
     stockStatus: "in-stock",
   },
   {
@@ -165,7 +165,7 @@ export const mockProducts: Product[] = [
     ],
     sizes: UNSTITCHED_ONLY,
     images: ["/images/products/lm-002.jpg"],
-    badge: "New",
+    badge: "New Drop",
     stockStatus: "low-stock",
   },
   {
@@ -218,7 +218,7 @@ export const mockProducts: Product[] = [
     ],
     sizes: STITCHED_SIZES,
     images: ["/images/products/fe-002.jpg"],
-    badge: "New",
+    badge: "New Drop",
     stockStatus: "low-stock",
   },
 ];
@@ -233,4 +233,12 @@ export function getProductsByCategory(category: ProductCategory): Product[] {
 
 export function formatPKR(amount: number): string {
   return `PKR ${amount.toLocaleString("en-PK")}`;
+}
+
+export function getFabricLabel(product: Product): string {
+  const hasUnstitched = product.sizes.some((s) => s.value === "unstitched-4.5m");
+  const hasStitched = product.sizes.some((s) => s.value !== "unstitched-4.5m");
+  if (hasUnstitched && hasStitched) return "4.5m Unstitched + Stitched";
+  if (hasUnstitched) return "4.5m Unstitched";
+  return "Stitched S–XL";
 }

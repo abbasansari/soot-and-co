@@ -1,40 +1,35 @@
-import Header from "@/components/Header";
-import WaitlistForm from "@/components/WaitlistForm";
-import BrandPromises from "@/components/BrandPromises";
-import { COPY } from "@/lib/constants";
+import Hero from "@/components/Hero";
+import CategoryStrip from "@/components/CategoryStrip";
+import ProductCard from "@/components/ProductCard";
+import TrustBand from "@/components/TrustBand";
+import WhatsAppCallout from "@/components/WhatsAppCallout";
+import { mockProducts } from "@/lib/mockProducts";
 
 export default function Home() {
   return (
     <>
-      <main className="flex-1 flex flex-col items-center w-full">
-        <Header />
+      <Hero />
+      <CategoryStrip />
 
-        {/* Hero */}
-        <section className="w-full max-w-3xl mx-auto px-6 pt-10 sm:pt-14 pb-12 text-center">
-          <div className="flex flex-col items-center gap-6 md:gap-8">
-            <h1
-              dir="rtl"
-              lang="ur"
-              className="font-urdu text-4xl sm:text-5xl md:text-6xl leading-[2.6] sm:leading-[2.4] text-charcoal fade-in-up fade-in-up-delay-2"
-            >
-              {COPY.heroUrduHeadline}
-            </h1>
-            <p
-              dir="rtl"
-              lang="ur"
-              className="font-urdu text-xl sm:text-2xl leading-[2.6] sm:leading-[2.4] text-bottle fade-in-up fade-in-up-delay-3"
-            >
-              {COPY.heroUrduSubline}
-            </p>
-          </div>
-          <p className="mt-6 md:mt-8 font-serif text-base sm:text-lg italic text-charcoal/70 max-w-xl mx-auto leading-relaxed fade-in-up fade-in-up-delay-4">
-            {COPY.heroEnglishSubtitle}
+      {/* Best-sellers grid */}
+      <section className="w-full max-w-6xl mx-auto px-6 pb-14" aria-label="Best sellers">
+        <div className="text-center mb-10">
+          <p className="text-xs font-medium tracking-[0.25em] uppercase text-brass mb-2">
+            Most Loved
           </p>
-        </section>
+          <h2 className="font-serif text-3xl sm:text-4xl text-charcoal">Best Sellers</h2>
+        </div>
+        <ul className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-10">
+          {mockProducts.map((product) => (
+            <li key={product.id}>
+              <ProductCard product={product} />
+            </li>
+          ))}
+        </ul>
+      </section>
 
-        <WaitlistForm />
-        <BrandPromises />
-      </main>
+      <TrustBand />
+      <WhatsAppCallout />
     </>
   );
 }
