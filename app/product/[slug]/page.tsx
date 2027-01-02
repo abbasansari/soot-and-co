@@ -1,9 +1,10 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ChevronRight } from "lucide-react";
+import Breadcrumbs from "@/components/Breadcrumbs";
 import ProductDetailClient from "@/components/ProductDetailClient";
 import ProductCard from "@/components/ProductCard";
+import { BRAND } from "@/lib/constants";
+import { FREE_DELIVERY_THRESHOLD } from "@/lib/mockProducts";
 import {
   getCachedProductBySlug,
   getCachedRelatedProducts,
@@ -30,35 +31,54 @@ export default async function ProductPage({ params }: Props) {
 
   const related = await getCachedRelatedProducts(product);
 
+  const productSchema = {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    alternateName: product.urduName,
+    description: product.description,
+    image: product.images.map((src) =>
+      src.startsWith("http") ? src : `https://${BRAND.domain}${src}`
+    ),
+    category: product.category,
+    brand: { "@type": "Brand", name: BRAND.name },
+    offers: {
+      "@type": "Offer",
+      url: `https://${BRAND.domain}/product/${product.slug}`,
+      priceCurrency: "PKR",
+      price: product.price,
+      availability:
+        product.stockStatus === "out-of-stock"
+          ? "https://schema.org/OutOfStock"
+          : "https://schema.org/InStock",
+      shippingDetails: {
+        "@type": "OfferShippingDetails",
+        shippingDestination: { "@type": "DefinedRegion", addressCountry: "PK" },
+        shippingRate: {
+          "@type": "MonetaryAmount",
+          currency: "PKR",
+          value: product.price >= FREE_DELIVERY_THRESHOLD ? 0 : 250,
+        },
+      },
+    },
+  };
+
   return (
     <main className="flex-1 w-full">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
+      />
+
       {/* Breadcrumb */}
-      <nav
-        aria-label="Breadcrumb"
-        className="mx-auto max-w-6xl px-6 pt-8 pb-2"
-      >
-        <ol className="flex items-center gap-1.5 text-xs text-charcoal/55">
-          <li>
-            <Link href="/" className="hover:text-bottle transition-colors">
-              Home
-            </Link>
-          </li>
-          <li aria-hidden="true">
-            <ChevronRight className="h-3 w-3" />
-          </li>
-          <li>
-            <Link href="/shop" className="hover:text-bottle transition-colors">
-              Shop
-            </Link>
-          </li>
-          <li aria-hidden="true">
-            <ChevronRight className="h-3 w-3" />
-          </li>
-          <li className="text-charcoal font-medium truncate max-w-[200px] sm:max-w-xs">
-            {product.name}
-          </li>
-        </ol>
-      </nav>
+      <div className="pt-2">
+        <Breadcrumbs
+          items={[
+            { label: "Shop", href: "/shop" },
+            { label: product.name },
+          ]}
+        />
+      </div>
 
       {/* Gallery + info */}
       <section className="mx-auto max-w-6xl px-6 pt-6 pb-4">

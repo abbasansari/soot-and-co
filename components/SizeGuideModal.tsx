@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useRef } from "react";
 import { X } from "lucide-react";
+import { useFocusTrap, useScrollLock } from "@/lib/a11y";
 
 const MEASUREMENTS = [
   { label: "Chest", urdu: "چھاتی", range: '38" – 48"' },
@@ -16,16 +17,10 @@ interface Props {
 }
 
 export default function SizeGuideModal({ open, onClose }: Props) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [open, onClose]);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useScrollLock(open);
+  useFocusTrap(open, panelRef, onClose);
 
   if (!open) return null;
 
@@ -37,6 +32,7 @@ export default function SizeGuideModal({ open, onClose }: Props) {
         aria-hidden="true"
       />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label="Size guide"
@@ -47,7 +43,7 @@ export default function SizeGuideModal({ open, onClose }: Props) {
           <button
             onClick={onClose}
             aria-label="Close size guide"
-            className="p-2 text-charcoal/60 hover:text-charcoal"
+            className="flex h-11 w-11 items-center justify-center text-charcoal/60 hover:text-charcoal"
           >
             <X className="h-5 w-5" />
           </button>

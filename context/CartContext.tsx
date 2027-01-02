@@ -6,8 +6,10 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
+import { useToast } from "@/components/Toaster";
 import type { CartItem, Product, ProductVariant, SizeOption } from "@/lib/types";
 import { skuForSize } from "@/lib/types";
 
@@ -45,9 +47,11 @@ interface CartContextValue {
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  const { toast } = useToast();
   const [items, setItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const storageWarned = useRef(false);
 
   useEffect(() => {
     try {
@@ -64,9 +68,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
     } catch {
-      // storage unavailable
+      // Rollback-safe surface: storage is full/unavailable — warn once so the
+      // shopper knows their bag won't survive a reload.
+      if (!storageWarned.current) {
+        storageWarned.current = true;
+        toast("Couldn't save your bag on this device — it may reset on reload.", {
+          kind: "error",
+        });
+      }
     }
-  }, [items, hydrated]);
+  }, [items, hydrated, toast]);
 
   const openCart = useCallback(() => setIsCartOpen(true), []);
   const closeCart = useCallback(() => setIsCartOpen(false), []);
@@ -99,9 +110,27 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setIsCartOpen(true);
   }, []);
 
-  const removeItem = useCallback((key: string) => {
-    setItems((prev) => prev.filter((i) => i.key !== key));
-  }, []);
+  const removeItem = useCallback(
+    (key: string) => {
+      const index = items.findIndex((i) => i.key === key);
+      if (index === -1) return;
+      const item = items[index];
+      setItems((prev) => prev.filter((i) => i.key !== key));
+      toast(`Removed ${item.name} from your bag`, {
+        action: {
+          label: "Undo",
+          onClick: () =>
+            setItems((prev) => {
+              if (prev.some((i) => i.key === item.key)) return prev;
+              const next = [...prev];
+              next.splice(Math.min(index, next.length), 0, item);
+              return next;
+            }),
+        },
+      });
+    },
+    [items, toast]
+  );
 
   const updateQuantity = useCallback((key: string, quantity: number) => {
     setItems((prev) =>

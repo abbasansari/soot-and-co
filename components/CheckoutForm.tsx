@@ -143,7 +143,7 @@ export default function CheckoutForm() {
   const [website, setWebsite] = useState("");
 
   const shipping = subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : 250;
-  const discount = payment === "bank-transfer" ? Math.round(subtotal * 0.05) : 0;
+  const discount = payment !== "cod" ? Math.round(subtotal * 0.05) : 0;
   const total = subtotal - discount + shipping;
 
   const set = (key: keyof CustomerInfo) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
@@ -253,22 +253,22 @@ export default function CheckoutForm() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="sm:col-span-2">
               <label htmlFor="fullName" className={labelCls}>Full Name</label>
-              <input id="fullName" className={inputCls} placeholder="e.g. Ahmed Raza" value={form.fullName} onChange={set("fullName")} autoComplete="name" />
-              {errors.fullName && <p className="mt-1 text-xs text-red-700">{errors.fullName}</p>}
+              <input id="fullName" className={inputCls} placeholder="e.g. Ahmed Raza" value={form.fullName} onChange={set("fullName")} autoComplete="name" aria-invalid={!!errors.fullName} aria-describedby={errors.fullName ? "fullName-error" : undefined} />
+              {errors.fullName && <p id="fullName-error" role="alert" className="mt-1 text-xs text-red-700">{errors.fullName}</p>}
             </div>
             <div>
               <label htmlFor="phone" className={labelCls}>Phone</label>
-              <input id="phone" className={inputCls} placeholder="03XX-XXXXXXX" inputMode="tel" value={form.phone} onChange={setPhone} autoComplete="tel" />
-              {errors.phone && <p className="mt-1 text-xs text-red-700">{errors.phone}</p>}
+              <input id="phone" className={inputCls} placeholder="03XX-XXXXXXX" inputMode="tel" value={form.phone} onChange={setPhone} autoComplete="tel" aria-invalid={!!errors.phone} aria-describedby={errors.phone ? "phone-error" : undefined} />
+              {errors.phone && <p id="phone-error" role="alert" className="mt-1 text-xs text-red-700">{errors.phone}</p>}
             </div>
             <div>
               <label htmlFor="email" className={labelCls}>Email <span className="text-charcoal/40 font-normal">(optional)</span></label>
-              <input id="email" type="email" className={inputCls} placeholder="you@email.com" value={form.email} onChange={set("email")} autoComplete="email" />
-              {errors.email && <p className="mt-1 text-xs text-red-700">{errors.email}</p>}
+              <input id="email" type="email" className={inputCls} placeholder="you@email.com" value={form.email} onChange={set("email")} autoComplete="email" aria-invalid={!!errors.email} aria-describedby={errors.email ? "email-error" : undefined} />
+              {errors.email && <p id="email-error" role="alert" className="mt-1 text-xs text-red-700">{errors.email}</p>}
             </div>
             <div>
               <label htmlFor="city" className={labelCls}>City</label>
-              <select id="city" className={inputCls} value={form.city} onChange={set("city")}>
+              <select id="city" className={inputCls} value={form.city} onChange={set("city")} aria-invalid={!!errors.city} aria-describedby={errors.city ? "city-error" : undefined}>
                 <option value="">Select city</option>
                 {CITY_GROUPS.map((group) => (
                   <optgroup key={group.label} label={group.label}>
@@ -278,15 +278,15 @@ export default function CheckoutForm() {
                   </optgroup>
                 ))}
               </select>
-              {errors.city && <p className="mt-1 text-xs text-red-700">{errors.city}</p>}
+              {errors.city && <p id="city-error" role="alert" className="mt-1 text-xs text-red-700">{errors.city}</p>}
               <p className="mt-1.5 text-[11px] text-charcoal/50">
                 We ship nationwide via TCS, Leopards, PostEx &amp; Trax — most orders arrive in 2–4 working days.
               </p>
             </div>
             <div>
               <label htmlFor="address" className={labelCls}>Complete Delivery Address</label>
-              <input id="address" className={inputCls} placeholder="House/Flat, Street, Area, Landmark" value={form.address} onChange={set("address")} autoComplete="street-address" />
-              {errors.address && <p className="mt-1 text-xs text-red-700">{errors.address}</p>}
+              <input id="address" className={inputCls} placeholder="House/Flat, Street, Area, Landmark" value={form.address} onChange={set("address")} autoComplete="street-address" aria-invalid={!!errors.address} aria-describedby={errors.address ? "address-error" : undefined} />
+              {errors.address && <p id="address-error" role="alert" className="mt-1 text-xs text-red-700">{errors.address}</p>}
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="notes" className={labelCls}>Order Notes <span className="text-charcoal/40 font-normal">(optional)</span></label>
@@ -319,17 +319,59 @@ export default function CheckoutForm() {
             >
               <input type="radio" name="payment" value="bank-transfer" checked={payment === "bank-transfer"} onChange={() => setPayment("bank-transfer")} className="mt-1 accent-[#1B3B2B]" />
               <span>
-                <span className="block text-sm font-semibold text-charcoal">
-                  Bank Transfer / Easypaisa / JazzCash
-                </span>
+                <span className="block text-sm font-semibold text-charcoal">Bank Transfer</span>
                 <span className="block text-xs text-charcoal/60 mt-0.5">
-                  Prepay to confirm your order and get <span className="font-semibold text-bottle">5% off</span>.
+                  Prepay to a bank account and get <span className="font-semibold text-bottle">5% off</span>.
                 </span>
                 {payment === "bank-transfer" && (
                   <span className="mt-3 block rounded-md bg-sand/80 border border-brass/30 p-3 text-xs text-charcoal/70 leading-relaxed">
-                    <span className="font-semibold text-charcoal block mb-1">Transfer details (demo)</span>
-                    Bank: Meezan Bank · A/C Title: Soot &amp; Co. · IBAN will be shared
-                    on WhatsApp after you place the order. Easypaisa/JazzCash: 0333-4137679.
+                    <span className="font-semibold text-charcoal block mb-1">Transfer details</span>
+                    Bank: Meezan Bank · A/C Title: Soot &amp; Co. — the full IBAN is
+                    shared on WhatsApp once you place the order.
+                  </span>
+                )}
+              </span>
+              <CreditCard className="ml-auto h-5 w-5 text-bottle shrink-0" aria-hidden="true" />
+            </label>
+
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${
+                payment === "easypaisa" ? "border-bottle bg-bottle/5" : "border-brass/40 hover:border-bottle/50"
+              }`}
+            >
+              <input type="radio" name="payment" value="easypaisa" checked={payment === "easypaisa"} onChange={() => setPayment("easypaisa")} className="mt-1 accent-[#1B3B2B]" />
+              <span>
+                <span className="block text-sm font-semibold text-charcoal">Easypaisa</span>
+                <span className="block text-xs text-charcoal/60 mt-0.5">
+                  Send to our Easypaisa mobile wallet and get <span className="font-semibold text-bottle">5% off</span>.
+                </span>
+                {payment === "easypaisa" && (
+                  <span className="mt-3 block rounded-md bg-sand/80 border border-brass/30 p-3 text-xs text-charcoal/70 leading-relaxed">
+                    <span className="font-semibold text-charcoal block mb-1">Easypaisa wallet</span>
+                    Send to <span className="font-semibold">0333-4137679</span> (A/C Title:
+                    Soot &amp; Co.) and share the transaction ID on WhatsApp to confirm.
+                  </span>
+                )}
+              </span>
+              <CreditCard className="ml-auto h-5 w-5 text-bottle shrink-0" aria-hidden="true" />
+            </label>
+
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors ${
+                payment === "jazzcash" ? "border-bottle bg-bottle/5" : "border-brass/40 hover:border-bottle/50"
+              }`}
+            >
+              <input type="radio" name="payment" value="jazzcash" checked={payment === "jazzcash"} onChange={() => setPayment("jazzcash")} className="mt-1 accent-[#1B3B2B]" />
+              <span>
+                <span className="block text-sm font-semibold text-charcoal">JazzCash</span>
+                <span className="block text-xs text-charcoal/60 mt-0.5">
+                  Send to our JazzCash mobile wallet and get <span className="font-semibold text-bottle">5% off</span>.
+                </span>
+                {payment === "jazzcash" && (
+                  <span className="mt-3 block rounded-md bg-sand/80 border border-brass/30 p-3 text-xs text-charcoal/70 leading-relaxed">
+                    <span className="font-semibold text-charcoal block mb-1">JazzCash wallet</span>
+                    Send to <span className="font-semibold">0333-4137679</span> (A/C Title:
+                    Soot &amp; Co.) and share the transaction ID on WhatsApp to confirm.
                   </span>
                 )}
               </span>

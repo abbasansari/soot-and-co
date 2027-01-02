@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: "Checkout",
   description:
     "Complete your Soot & Co. order — Cash on Delivery or Bank Transfer with 5% prepaid discount. Nationwide delivery across Pakistan.",
+  robots: { index: false, follow: false },
 };
 
 export default function CheckoutPage() {

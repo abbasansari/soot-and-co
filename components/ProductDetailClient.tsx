@@ -90,25 +90,43 @@ export default function ProductDetailClient({ product }: { product: Product }) {
           {/* Color selector */}
           <div className="mt-7">
             <p className="text-sm text-charcoal/70 mb-2">
-              Color: <span className="font-medium text-charcoal">{variant.colorName}</span>
+              Color:{" "}
+              <span className="font-medium text-charcoal">
+                {variant.colorName}
+                {variant.stock <= 0 && (
+                  <span className="ml-2 text-xs font-semibold text-red-800">— Sold out</span>
+                )}
+              </span>
             </p>
             <div className="flex flex-wrap gap-3" role="radiogroup" aria-label="Color">
-              {product.variants.map((v, i) => (
-                <button
-                  key={v.sku}
-                  role="radio"
-                  aria-checked={i === variantIdx}
-                  aria-label={`${v.colorName}${v.stock <= 5 ? " (low stock)" : ""}`}
-                  title={v.colorName}
-                  onClick={() => setVariantIdx(i)}
-                  className={`h-9 w-9 rounded-full border-2 transition-all ${
-                    i === variantIdx
-                      ? "ring-2 ring-bottle ring-offset-2 ring-offset-kora scale-110"
-                      : "border-charcoal/15 hover:scale-105"
-                  } ${v.stock <= 0 ? "opacity-40" : ""}`}
-                  style={{ backgroundColor: v.hex }}
-                />
-              ))}
+              {product.variants.map((v, i) => {
+                const soldOut = v.stock <= 0;
+                return (
+                  <button
+                    key={v.sku}
+                    role="radio"
+                    aria-checked={i === variantIdx}
+                    aria-label={`${v.colorName}${soldOut ? " — sold out" : v.stock <= 5 ? " (low stock)" : ""}`}
+                    aria-disabled={soldOut}
+                    title={soldOut ? `${v.colorName} — sold out` : v.colorName}
+                    disabled={soldOut}
+                    onClick={() => setVariantIdx(i)}
+                    className={`relative h-11 w-11 rounded-full border-2 transition-all ${
+                      i === variantIdx
+                        ? "ring-2 ring-bottle ring-offset-2 ring-offset-kora scale-110"
+                        : "border-charcoal/15 hover:scale-105"
+                    } ${soldOut ? "opacity-40 cursor-not-allowed" : ""}`}
+                    style={{ backgroundColor: v.hex }}
+                  >
+                    {soldOut && (
+                      <span
+                        className="absolute left-1/2 top-1/2 h-px w-10 -translate-x-1/2 -translate-y-1/2 -rotate-45 bg-charcoal/60"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -121,7 +139,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
               </p>
               <button
                 onClick={() => setGuideOpen(true)}
-                className="flex items-center gap-1.5 text-xs font-medium text-bottle hover:text-bottle/80 underline underline-offset-2"
+                className="flex min-h-11 items-center gap-1.5 px-2 text-xs font-medium text-bottle hover:text-bottle/80 underline underline-offset-2"
               >
                 <Ruler className="h-3.5 w-3.5" aria-hidden="true" />
                 Size Guide
@@ -134,7 +152,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                   role="radio"
                   aria-checked={size.value === s.value}
                   onClick={() => setSize(s)}
-                  className={`min-w-[3.25rem] rounded-md border px-4 py-2.5 text-sm font-medium transition-colors ${
+                  className={`min-h-11 min-w-[3.25rem] rounded-md border px-4 py-2.5 text-sm font-medium transition-colors ${
                     size.value === s.value
                       ? "bg-bottle text-kora border-bottle"
                       : "border-brass/40 text-charcoal/75 hover:border-bottle hover:text-bottle"
@@ -156,22 +174,22 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                 <button
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
                   aria-label="Decrease quantity"
-                  className="p-2.5 text-charcoal/60 hover:text-charcoal"
+                  className="flex h-11 w-11 items-center justify-center text-charcoal/60 hover:text-charcoal"
                 >
                   <Minus className="h-4 w-4" />
                 </button>
-                <span className="w-10 text-center font-medium text-charcoal">{qty}</span>
+                <span className="w-10 text-center font-medium tabular-nums text-charcoal">{qty}</span>
                 <button
                   onClick={() => setQty((q) => Math.min(10, q + 1))}
                   aria-label="Increase quantity"
-                  className="p-2.5 text-charcoal/60 hover:text-charcoal"
+                  className="flex h-11 w-11 items-center justify-center text-charcoal/60 hover:text-charcoal"
                 >
                   <Plus className="h-4 w-4" />
                 </button>
               </div>
               <p className="text-xs text-charcoal/55">
                 Line total{" "}
-                <span className="font-semibold text-charcoal">{formatPKR(product.price * qty)}</span>
+                <span className="font-semibold tabular-nums text-charcoal">{formatPKR(product.price * qty)}</span>
               </p>
             </div>
 
@@ -179,10 +197,10 @@ export default function ProductDetailClient({ product }: { product: Product }) {
               <button
                 onClick={handleAddToCart}
                 disabled={outOfStock}
-                className="flex items-center justify-center gap-2 bg-charcoal text-kora py-4 rounded-md font-medium tracking-wide hover:bg-charcoal/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex min-h-12 items-center justify-center gap-2 bg-charcoal text-kora py-4 rounded-md font-medium tracking-wide hover:bg-charcoal/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                {outOfStock ? "Out of Stock" : "Add to Cart"}
+                {outOfStock ? "Out of Stock" : "Add to Bag"}
               </button>
               <a
                 href={`${LINKS.whatsapp.split("?")[0]}?text=${whatsappMsg}`}
@@ -215,23 +233,27 @@ export default function ProductDetailClient({ product }: { product: Product }) {
 
       {/* Sticky mobile action bar */}
       <div
-        className={`md:hidden fixed bottom-0 inset-x-0 z-30 bg-kora/95 backdrop-blur border-t border-brass/40 px-4 py-3 transition-transform duration-300 ${
+        className={`md:hidden fixed bottom-0 inset-x-0 z-30 bg-kora/95 backdrop-blur border-t border-brass/40 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-transform duration-300 ${
           showSticky ? "translate-y-0" : "translate-y-full"
         }`}
+        aria-hidden={!showSticky}
       >
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[11px] text-charcoal/55 truncate">{product.name}</p>
-            <p className="font-serif text-xl text-charcoal leading-tight">
+            <p className="text-[11px] text-charcoal/55 truncate">
+              {product.name} · {variant.colorName} · {size.label}
+            </p>
+            <p className="font-serif text-xl tabular-nums text-charcoal leading-tight">
               {formatPKR(product.price)}
             </p>
           </div>
           <button
             onClick={handleAddToCart}
             disabled={outOfStock}
-            className="shrink-0 bg-charcoal text-kora px-6 py-3 rounded-md font-semibold tracking-wide hover:bg-charcoal/90 transition-colors disabled:opacity-50"
+            tabIndex={showSticky ? 0 : -1}
+            className="min-h-11 shrink-0 bg-charcoal text-kora px-6 py-3 rounded-md font-semibold tracking-wide hover:bg-charcoal/90 transition-colors disabled:opacity-50"
           >
-            Add to Cart
+            {outOfStock ? "Out of Stock" : "Add to Bag"}
           </button>
         </div>
       </div>

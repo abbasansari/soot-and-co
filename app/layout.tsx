@@ -5,6 +5,7 @@ import "./globals.css";
 import { BRAND } from "@/lib/constants";
 import StructuredData from "@/components/StructuredData";
 import StorefrontChrome from "@/components/StorefrontChrome";
+import { ToastProvider } from "@/components/Toaster";
 import { CartProvider } from "@/context/CartContext";
 
 const cormorant = Cormorant_Garamond({
@@ -79,9 +80,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${cormorant.variable} ${jakarta.variable} ${nastaliq.variable}`}>
       <body className="min-h-screen flex flex-col">
         <StructuredData />
-        <CartProvider>
-          <StorefrontChrome>{children}</StorefrontChrome>
-        </CartProvider>
+        <ToastProvider>
+          <CartProvider>
+            <StorefrontChrome>{children}</StorefrontChrome>
+          </CartProvider>
+        </ToastProvider>
       </body>
       {process.env.NEXT_PUBLIC_GA_ID && (
         <GoogleAnalytics gaId={process.env.NEXT_PUBLIC_GA_ID} />

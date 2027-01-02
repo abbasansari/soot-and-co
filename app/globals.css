@@ -43,9 +43,26 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
   .fade-in-up {
     animation: none;
   }
+}
+
+/* Consistent visible focus indication for keyboard users; components with
+   bespoke focus rings keep theirs since outline: none is not set globally. */
+:focus-visible {
+  outline: 2px solid #1b3b2b;
+  outline-offset: 2px;
 }
 
 /* Subtle woven-fabric grain used on warm placeholder surfaces until

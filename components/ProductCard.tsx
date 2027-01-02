@@ -74,7 +74,7 @@ export default function ProductCard({ product }: { product: Product }) {
             aria-label={`${product.name} in ${v.colorName}`}
             title={v.colorName}
             onClick={() => setActiveVariant(i)}
-            className={`h-4 w-4 rounded-full border transition-all ${
+            className={`relative h-4 w-4 rounded-full border transition-all after:absolute after:-inset-3 after:content-[''] ${
               i === activeVariant
                 ? "ring-2 ring-bottle ring-offset-2 ring-offset-kora scale-110"
                 : "border-charcoal/20 hover:scale-110"

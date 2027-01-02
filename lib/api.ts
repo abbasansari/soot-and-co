@@ -1,6 +1,14 @@
 import type { CartItem } from "./types";
 
-export type PaymentMethod = "cod" | "bank-transfer";
+export type PaymentMethod = "cod" | "bank-transfer" | "easypaisa" | "jazzcash";
+
+/** Human-readable labels used across checkout, confirmation, and tracking. */
+export const PAYMENT_LABELS: Record<PaymentMethod, string> = {
+  cod: "Cash on Delivery",
+  "bank-transfer": "Bank Transfer",
+  easypaisa: "Easypaisa",
+  jazzcash: "JazzCash",
+};
 
 export interface CustomerInfo {
   fullName: string;
@@ -31,9 +39,14 @@ export interface OrderResult {
   placedAt: string; // ISO timestamp
 }
 
-const API_PAYMENT_METHOD: Record<PaymentMethod, "COD" | "BANK_TRANSFER"> = {
+const API_PAYMENT_METHOD: Record<
+  PaymentMethod,
+  "COD" | "BANK_TRANSFER" | "EASYPAISA" | "JAZZCASH"
+> = {
   cod: "COD",
   "bank-transfer": "BANK_TRANSFER",
+  easypaisa: "EASYPAISA",
+  jazzcash: "JAZZCASH",
 };
 
 interface ApiResponse<T> {

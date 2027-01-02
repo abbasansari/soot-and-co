@@ -6,6 +6,7 @@ const PAGE_LINKS = [
   { label: "Unstitched", href: "/unstitched" },
   { label: "Stitched", href: "/stitched" },
   { label: "Fabric Guide", href: "/fabric-guide" },
+  { label: "Track Order", href: "/track" },
   { label: "About", href: "/about" },
   { label: "Contact", href: "/contact" },
 ];
@@ -22,7 +23,7 @@ export default function Footer() {
             <Link
               key={link.href}
               href={link.href}
-              className="text-charcoal/70 hover:text-bottle transition-colors focus:outline-none focus-visible:underline"
+              className="inline-flex min-h-11 items-center text-charcoal/70 hover:text-bottle transition-colors focus:outline-none focus-visible:underline"
             >
               {link.label}
             </Link>
@@ -36,7 +37,7 @@ export default function Footer() {
               href={social.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm text-charcoal/70 hover:text-bottle transition-colors focus:outline-none focus-visible:underline"
+              className="inline-flex min-h-11 items-center text-sm text-charcoal/70 hover:text-bottle transition-colors focus:outline-none focus-visible:underline"
             >
               {social.label} <span className="text-charcoal/40">{social.handle}</span>
             </a>

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, MessageCircle, Package } from "lucide-react";
+import { CheckCircle2, MessageCircle, Package, Truck } from "lucide-react";
+import { PAYMENT_LABELS, type PaymentMethod } from "@/lib/api";
 import { formatPKR } from "@/lib/mockProducts";
 import { LINKS } from "@/lib/constants";
 
@@ -21,7 +22,7 @@ interface StoredOrder {
     quantity: number;
     unitPrice: number;
   }[];
-  paymentMethod: "cod" | "bank-transfer";
+  paymentMethod: PaymentMethod;
   subtotal: number;
   shipping: number;
   discount: number;
@@ -66,8 +67,9 @@ export default function OrderConfirmationPage() {
     );
   }
 
+  const paymentLabel = PAYMENT_LABELS[order.paymentMethod] ?? order.paymentMethod;
   const waMsg = encodeURIComponent(
-    `Assalam-o-Alaikum Soot & Co., confirming my order ${order.orderId} placed on ${new Date(order.placedAt).toLocaleDateString("en-PK")}. Total: ${formatPKR(order.total)} via ${order.paymentMethod === "cod" ? "Cash on Delivery" : "Bank Transfer"}. Thank you!`
+    `Assalam-o-Alaikum Soot & Co., confirming my order ${order.orderId} placed on ${new Date(order.placedAt).toLocaleDateString("en-PK")}. Total: ${formatPKR(order.total)} via ${paymentLabel}. Thank you!`
   );
 
   return (
@@ -135,31 +137,35 @@ export default function OrderConfirmationPage() {
         <p>
           {order.customer.fullName} · {order.customer.phone} · {order.customer.city}
         </p>
-        <p className="mt-1">
-          Payment:{" "}
-          {order.paymentMethod === "cod"
-            ? "Cash on Delivery"
-            : "Bank Transfer / Easypaisa / JazzCash"}
-        </p>
+        <p className="mt-1">Payment: {paymentLabel}</p>
         <p className="mt-3 text-xs text-charcoal/55">
-          Dispatches within 48–72 hours. For bank transfer, account details will be shared
-          on WhatsApp shortly.
+          Dispatches within 48–72 hours.{" "}
+          {order.paymentMethod === "cod"
+            ? "Keep the exact amount ready for the rider."
+            : "Payment account details will be shared on WhatsApp shortly."}
         </p>
       </section>
 
       <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+        <Link
+          href={`/track?order=${encodeURIComponent(order.orderId)}`}
+          className="flex min-h-12 items-center gap-2 bg-bottle px-8 py-3.5 rounded-md font-medium tracking-wide text-kora hover:bg-bottle/90 transition-colors"
+        >
+          <Truck className="h-4 w-4" aria-hidden="true" />
+          Track This Order
+        </Link>
         <a
           href={`${LINKS.whatsapp.split("?")[0]}?text=${waMsg}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-2 bg-whatsapp text-white px-8 py-3.5 rounded-md font-medium tracking-wide hover:opacity-90 transition-opacity"
+          className="flex min-h-12 items-center gap-2 bg-whatsapp text-white px-8 py-3.5 rounded-md font-medium tracking-wide hover:opacity-90 transition-opacity"
         >
           <MessageCircle className="h-4 w-4" aria-hidden="true" />
           Confirm via WhatsApp
         </a>
         <Link
           href="/shop"
-          className="px-8 py-3.5 rounded-md border border-charcoal/25 text-charcoal font-medium tracking-wide hover:border-bottle hover:text-bottle transition-colors"
+          className="flex min-h-12 items-center px-8 py-3.5 rounded-md border border-charcoal/25 text-charcoal font-medium tracking-wide hover:border-bottle hover:text-bottle transition-colors"
         >
           Continue Shopping
         </Link>
