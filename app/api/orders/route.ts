@@ -117,7 +117,9 @@ export async function POST(req: Request) {
 
       const variant = product?.variants.find((v) => v.sku === sku);
       if (!product || !variant) {
-        return fail(`Unknown or unavailable item (SKU: ${sku}).`, 400);
+        return fail(`Unknown or unavailable item (SKU: ${sku}).`, 400, {
+          unavailableSku: sku,
+        });
       }
       if (size && variant.size !== size) {
         return fail(`Size mismatch for ${variant.colorName} (${sku}).`, 400);

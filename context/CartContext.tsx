@@ -40,6 +40,7 @@ interface CartContextValue {
   toggleCart: () => void;
   addItem: (input: AddItemInput) => void;
   removeItem: (key: string) => void;
+  removeBySku: (sku: string) => void;
   updateQuantity: (key: string, quantity: number) => void;
   clearCart: () => void;
 }
@@ -132,6 +133,20 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [items, toast]
   );
 
+  // Removes every line matching a SKU — used when the API flags a stale
+  // (renamed/discontinued) item at checkout. No undo: re-adding would just
+  // fail again on the next attempt.
+  const removeBySku = useCallback(
+    (sku: string) => {
+      const removed = items.filter((i) => i.sku === sku);
+      if (removed.length === 0) return;
+      setItems((prev) => prev.filter((i) => i.sku !== sku));
+      const label = removed.length === 1 ? removed[0].name : `${removed.length} items`;
+      toast(`Removed ${label} — no longer available`, { kind: "error" });
+    },
+    [items, toast]
+  );
+
   const updateQuantity = useCallback((key: string, quantity: number) => {
     setItems((prev) =>
       quantity <= 0
@@ -159,6 +174,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       toggleCart,
       addItem,
       removeItem,
+      removeBySku,
       updateQuantity,
       clearCart,
     }),
@@ -172,6 +188,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       toggleCart,
       addItem,
       removeItem,
+      removeBySku,
       updateQuantity,
       clearCart,
     ]

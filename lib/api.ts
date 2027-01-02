@@ -53,6 +53,18 @@ interface ApiResponse<T> {
   success: boolean;
   data?: T;
   error?: string;
+  unavailableSku?: string;
+}
+
+/** Thrown by placeOrder; carries the offending SKU when the API flags a stale cart item. */
+export class OrderError extends Error {
+  readonly unavailableSku?: string;
+
+  constructor(message: string, unavailableSku?: string) {
+    super(message);
+    this.name = "OrderError";
+    this.unavailableSku = unavailableSku;
+  }
 }
 
 /**
@@ -93,7 +105,11 @@ export async function placeOrder(payload: OrderPayload): Promise<OrderResult> {
   }> | null;
 
   if (!res.ok || !json?.success || !json.data) {
-    throw new Error(json?.error ?? "Something went wrong. Please try again.");
+    const message = json?.error ?? "Something went wrong. Please try again.";
+    // Prefer the structured field; fall back to "…(SKU: X)" messages.
+    const unavailableSku =
+      json?.unavailableSku ?? /\bSKU:\s*([^\s)]+)/.exec(message)?.[1];
+    throw new OrderError(message, unavailableSku);
   }
 
   return {

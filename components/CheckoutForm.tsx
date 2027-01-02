@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CreditCard, Loader2, Package, Truck } from "lucide-react";
 import { useCart } from "@/context/CartContext";
-import { placeOrder, type PaymentMethod } from "@/lib/api";
+import { OrderError, placeOrder, type PaymentMethod } from "@/lib/api";
 import { FREE_DELIVERY_THRESHOLD, formatPKR } from "@/lib/mockProducts";
 import type { CustomerInfo } from "@/lib/api";
 
@@ -100,6 +100,16 @@ const CITY_GROUPS: { label: string; cities: string[] }[] = [
   },
 ];
 
+// CITY_GROUPS records which couriers cover which cities — a city served by
+// several couriers would appear in every group, so the dropdown shows a flat,
+// de-duplicated, alphabetical list with "Other" pinned last.
+const CITIES = [
+  ...[...new Set(CITY_GROUPS.flatMap((g) => g.cities))]
+    .filter((c) => c !== "Other")
+    .sort(),
+  "Other",
+];
+
 const PHONE_RE = /^(\+?92|0)?3\d{9}$/; // tested after stripping spaces/dashes/parens
 
 /** Formats raw input as 03XX-XXXXXXX while the user types; +92/92 prefixes fold to 0. */
@@ -155,7 +165,7 @@ const labelCls = "block text-xs font-medium tracking-wide text-charcoal/70 mb-1.
 
 export default function CheckoutForm() {
   const router = useRouter();
-  const { items, subtotal, clearCart } = useCart();
+  const { items, subtotal, clearCart, removeBySku } = useCart();
 
   const [form, setForm] = useState<CustomerInfo>(EMPTY_FORM);
   const [payment, setPayment] = useState<PaymentMethod>("cod");
@@ -163,6 +173,9 @@ export default function CheckoutForm() {
   const [errors, setErrors] = useState<Partial<Record<keyof CustomerInfo, string>>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // SKU the API flagged as unknown/unavailable — highlighted in the summary
+  // so the shopper can remove the dead line instead of retrying forever.
+  const [unavailableSku, setUnavailableSku] = useState<string | null>(null);
   // One idempotency key per checkout session: retries/double-taps return the
   // same order instead of creating a duplicate.
   const [idempotencyKey] = useState(() =>
@@ -268,6 +281,7 @@ export default function CheckoutForm() {
     if (!validate() || submitting) return;
     setSubmitting(true);
     setSubmitError(null);
+    setUnavailableSku(null);
     try {
       const result = await placeOrder({
         customer: {
@@ -305,10 +319,20 @@ export default function CheckoutForm() {
       clearCart();
       router.push("/order-confirmation");
     } catch (err) {
+      if (err instanceof OrderError && err.unavailableSku) {
+        setUnavailableSku(err.unavailableSku);
+      }
       setSubmitError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
       setSubmitting(false);
     }
   }
+
+  // Drop the stale-item flag once the offending SKU is out of the bag.
+  useEffect(() => {
+    if (unavailableSku && !items.some((i) => i.sku === unavailableSku)) {
+      setUnavailableSku(null);
+    }
+  }, [items, unavailableSku]);
 
   const summary = useMemo(
     () => ({ shipping, discount, total }),
@@ -373,12 +397,8 @@ export default function CheckoutForm() {
               <label htmlFor="city" className={labelCls}>City</label>
               <select id="city" className={inputCls} value={form.city} onChange={set("city")} aria-invalid={!!errors.city} aria-describedby={errors.city ? "city-error" : undefined}>
                 <option value="">Select city</option>
-                {CITY_GROUPS.map((group) => (
-                  <optgroup key={group.label} label={group.label}>
-                    {group.cities.map((c) => (
-                      <option key={`${group.label}-${c}`} value={c}>{c}</option>
-                    ))}
-                  </optgroup>
+                {CITIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
                 ))}
               </select>
               {errors.city && <p id="city-error" role="alert" className="mt-1 text-xs text-red-700">{errors.city}</p>}
@@ -489,24 +509,47 @@ export default function CheckoutForm() {
         <div className="rounded-lg border border-brass/30 bg-sand/50 p-6 lg:sticky lg:top-24">
           <h2 className="font-serif text-2xl text-charcoal mb-5">Order Summary</h2>
           <ul className="space-y-3 max-h-64 overflow-y-auto pr-1">
-            {items.map((item) => (
-              <li key={item.key} className="flex items-center gap-3 text-sm">
-                <span
-                  className="h-10 w-8 shrink-0 rounded border border-brass/30"
-                  style={{ backgroundColor: item.variantHex }}
-                  aria-hidden="true"
-                />
-                <span className="flex-1 min-w-0">
-                  <span className="block text-charcoal truncate">{item.name}</span>
-                  <span className="block text-xs text-charcoal/55">
-                    {item.variantColor} · {item.size} × {item.quantity}
+            {items.map((item) => {
+              const unavailable = item.sku === unavailableSku;
+              return (
+                <li
+                  key={item.key}
+                  className={`-mx-2 flex items-center gap-3 rounded-md px-2 py-1 text-sm ${
+                    unavailable ? "bg-red-50 ring-1 ring-red-200" : ""
+                  }`}
+                >
+                  <span
+                    className={`h-10 w-8 shrink-0 rounded border border-brass/30 ${
+                      unavailable ? "opacity-50" : ""
+                    }`}
+                    style={{ backgroundColor: item.variantHex }}
+                    aria-hidden="true"
+                  />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-charcoal truncate">{item.name}</span>
+                    <span className="block text-xs text-charcoal/55">
+                      {item.variantColor} · {item.size} × {item.quantity}
+                    </span>
+                    {unavailable && (
+                      <button
+                        type="button"
+                        onClick={() => removeBySku(item.sku)}
+                        className="mt-1 text-[11px] font-medium text-red-700 underline underline-offset-2 hover:text-red-900"
+                      >
+                        No longer available — Remove
+                      </button>
+                    )}
                   </span>
-                </span>
-                <span className="font-medium text-charcoal shrink-0">
-                  {formatPKR(item.unitPrice * item.quantity)}
-                </span>
-              </li>
-            ))}
+                  <span
+                    className={`font-medium shrink-0 ${
+                      unavailable ? "text-charcoal/50 line-through" : "text-charcoal"
+                    }`}
+                  >
+                    {formatPKR(item.unitPrice * item.quantity)}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
 
           <dl className="mt-5 space-y-2.5 border-t border-brass/30 pt-4 text-sm">
