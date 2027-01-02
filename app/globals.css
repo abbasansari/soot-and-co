@@ -83,6 +83,12 @@ body {
   }
 }
 
+/* Admin: strip the 300ms tap delay on action/icon buttons. */
+.admin-shell button,
+.admin-shell a {
+  touch-action: manipulation;
+}
+
 /* Consistent visible focus indication for keyboard users; components with
    bespoke focus rings keep theirs since outline: none is not set globally. */
 :focus-visible {
