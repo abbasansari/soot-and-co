@@ -236,6 +236,11 @@ export async function sendOrderConfirmationEmail(
   const apiKey = process.env.RESEND_API_KEY;
   const to = order.customer.email?.trim();
   if (!to || !apiKey) {
+    console.info(
+      `[email] Order confirmation skipped for ${order.orderNumber}: ${
+        !to ? "no customer email on the order" : "RESEND_API_KEY is not set"
+      }`
+    );
     return { sent: false, skipped: true };
   }
 
@@ -253,6 +258,7 @@ export async function sendOrderConfirmationEmail(
   try {
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",
+      signal: AbortSignal.timeout(10_000),
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
@@ -279,6 +285,9 @@ export async function sendOrderConfirmationEmail(
     const json = (await response.json().catch(() => null)) as {
       id?: string;
     } | null;
+    console.info(
+      `[email] Order confirmation sent for ${order.orderNumber} (id: ${json?.id ?? "unknown"})`
+    );
     return { sent: true, id: json?.id };
   } catch (err) {
     console.error(

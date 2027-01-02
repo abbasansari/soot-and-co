@@ -67,16 +67,19 @@ async function sendResendEmail(order: OrderDoc): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
   const payload = buildResendPayload(order);
   if (!apiKey || payload.to.length === 0) {
-    if (process.env.NODE_ENV !== "production") {
-      console.info("[notifications] Resend skipped; set RESEND_API_KEY and ORDER_NOTIFICATION_EMAIL.", {
-        orderNumber: order.orderNumber,
-      });
-    }
+    console.info(
+      `[notifications] Resend skipped for ${order.orderNumber}: ${
+        !apiKey
+          ? "RESEND_API_KEY is not set"
+          : "ORDER_NOTIFICATION_EMAIL has no recipients"
+      }`
+    );
     return;
   }
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
@@ -93,16 +96,15 @@ async function sendResendEmail(order: OrderDoc): Promise<void> {
 async function sendWhatsAppWebhook(order: OrderDoc): Promise<void> {
   const webhookUrl = process.env.WHATSAPP_ORDER_WEBHOOK_URL;
   if (!webhookUrl) {
-    if (process.env.NODE_ENV !== "production") {
-      console.info("[notifications] WhatsApp webhook skipped; set WHATSAPP_ORDER_WEBHOOK_URL.", {
-        orderNumber: order.orderNumber,
-      });
-    }
+    console.info(
+      `[notifications] WhatsApp webhook skipped for ${order.orderNumber}: WHATSAPP_ORDER_WEBHOOK_URL is not set`
+    );
     return;
   }
 
   const response = await fetch(webhookUrl, {
     method: "POST",
+    signal: AbortSignal.timeout(10_000),
     headers: {
       "Content-Type": "application/json",
       ...(process.env.WHATSAPP_ORDER_WEBHOOK_TOKEN

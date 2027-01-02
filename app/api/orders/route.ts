@@ -228,17 +228,17 @@ export async function POST(req: Request) {
     // In production, replace this fire-and-forget hook with an Inngest or BullMQ job.
     const createdOrder = order!;
     after(async () => {
-      try {
-        await sendOrderNotifications(createdOrder);
-      } catch (err) {
-        console.error("[notifications] Post-order notification failed:", err);
+      // Run in parallel so a slow/hung admin notification can never starve
+      // the customer-facing confirmation. Fully isolated from the 201.
+      const [notifications, confirmation] = await Promise.allSettled([
+        sendOrderNotifications(createdOrder),
+        sendOrderConfirmationEmail(createdOrder),
+      ]);
+      if (notifications.status === "rejected") {
+        console.error("[notifications] Post-order notification failed:", notifications.reason);
       }
-      // Customer-facing confirmation — fully isolated so a Resend outage can
-      // never fail the order or touch the 201 response.
-      try {
-        await sendOrderConfirmationEmail(createdOrder);
-      } catch (err) {
-        console.error("[email] Order confirmation email failed:", err);
+      if (confirmation.status === "rejected") {
+        console.error("[email] Order confirmation email failed:", confirmation.reason);
       }
     });
 
