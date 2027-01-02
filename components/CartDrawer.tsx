@@ -174,8 +174,12 @@ export default function CartDrawer() {
                         </span>
                         <button
                           onClick={() => updateQuantity(item.key, item.quantity + 1)}
+                          disabled={
+                            typeof item.maxStock === "number" &&
+                            item.quantity >= item.maxStock
+                          }
                           aria-label={`Increase quantity of ${item.name}`}
-                          className="flex h-10 w-10 items-center justify-center text-charcoal/60 hover:text-charcoal"
+                          className="flex h-10 w-10 items-center justify-center text-charcoal/60 hover:text-charcoal disabled:opacity-30 disabled:cursor-not-allowed"
                         >
                           <Plus className="h-3.5 w-3.5" />
                         </button>
@@ -188,6 +192,12 @@ export default function CartDrawer() {
                         <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
+                    {typeof item.maxStock === "number" &&
+                      item.quantity >= item.maxStock && (
+                        <p className="mt-1 text-[11px] text-brass">
+                          Only {item.maxStock} in stock — that&apos;s all we have.
+                        </p>
+                      )}
                   </div>
                 </li>
               ))}

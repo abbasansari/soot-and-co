@@ -17,11 +17,11 @@ export default function Hero() {
         aria-hidden="true"
       />
 
-      <div className="relative mx-auto max-w-6xl px-6 py-20 sm:py-28 text-center">
+      <div className="relative mx-auto max-w-6xl px-6 py-12 sm:py-24 text-center">
         <p
           dir="rtl"
           lang="ur"
-          className="font-urdu text-2xl sm:text-3xl text-bottle mb-4 fade-in-up"
+          className="font-urdu text-2xl sm:text-3xl text-bottle mb-3 sm:mb-4 fade-in-up"
         >
           سوٹ اینڈ کو
         </p>
@@ -29,11 +29,11 @@ export default function Hero() {
           Woven to Breathe.
           <span className="block italic text-bottle mt-2">Summer ’27.</span>
         </h1>
-        <p className="mt-6 max-w-xl mx-auto text-sm sm:text-base text-charcoal/70 leading-relaxed fade-in-up fade-in-up-delay-2">
+        <p className="mt-4 sm:mt-6 max-w-xl mx-auto text-sm sm:text-base text-charcoal/70 leading-relaxed fade-in-up fade-in-up-delay-2">
           Premium unstitched &amp; stitched menswear in Egyptian cotton, wash &amp; wear,
           pure lawn, and festive weaves — cut in Gujrat, delivered nationwide.
         </p>
-        <div className="mt-9 flex flex-col sm:flex-row items-center justify-center gap-4 fade-in-up fade-in-up-delay-3">
+        <div className="mt-6 sm:mt-9 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 fade-in-up fade-in-up-delay-3">
           <Link
             href="/unstitched"
             className="w-full sm:w-auto bg-bottle text-kora px-8 py-3.5 rounded-md text-sm font-medium tracking-wide hover:bg-bottle/90 transition-colors text-center"

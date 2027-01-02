@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CreditCard, Loader2, Package, Truck } from "lucide-react";
@@ -333,11 +333,6 @@ export default function CheckoutForm() {
       setUnavailableSku(null);
     }
   }, [items, unavailableSku]);
-
-  const summary = useMemo(
-    () => ({ shipping, discount, total }),
-    [shipping, discount, total]
-  );
 
   if (items.length === 0) {
     return (

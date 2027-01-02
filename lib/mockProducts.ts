@@ -2,7 +2,9 @@ import type { Product, ProductCategory, SizeOption } from "./types";
 import { SIZE_OPTIONS } from "./types";
 
 const UNSTITCHED_ONLY: SizeOption[] = [SIZE_OPTIONS[0]];
-const STITCHED_SIZES: SizeOption[] = SIZE_OPTIONS.slice(1);
+const STITCHED_SIZES: SizeOption[] = SIZE_OPTIONS.filter(
+  (option) => !option.value.startsWith("unstitched")
+);
 const ALL_SIZES: SizeOption[] = SIZE_OPTIONS;
 
 export const FREE_DELIVERY_THRESHOLD = 5000; // PKR

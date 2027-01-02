@@ -1,4 +1,4 @@
-import { BRAND, COPY } from "@/lib/constants";
+import { BRAND } from "@/lib/constants";
 
 export default function Header() {
   return (

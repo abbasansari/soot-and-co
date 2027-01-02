@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Search, ShoppingBag, X } from "lucide-react";
+import { Menu, PackageSearch, Search, ShoppingBag, X } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { useToast } from "@/components/Toaster";
 import { useFocusTrap, useScrollLock } from "@/lib/a11y";
@@ -280,6 +280,15 @@ export default function Navbar() {
                 )}
               </div>
 
+              <Link
+                href="/track"
+                aria-label="Track your order"
+                aria-current={pathname === "/track" ? "page" : undefined}
+                className="hidden md:flex h-11 w-11 items-center justify-center text-charcoal hover:text-bottle transition-colors"
+              >
+                <PackageSearch className="h-5 w-5" />
+              </Link>
+
               <button
                 onClick={toggleCart}
                 aria-label={`Open cart, ${itemCount} items`}
@@ -352,8 +361,33 @@ export default function Navbar() {
               })}
             </ul>
           </nav>
-          <div className="px-6 pb-8 text-xs text-charcoal/50">
-            {BRAND.location}
+          <div className="border-t border-brass/25 px-6 py-4">
+            <ul className="space-y-1">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    toggleSearch();
+                  }}
+                  className="flex min-h-11 w-full items-center gap-3 text-sm font-medium text-charcoal/80 hover:text-bottle transition-colors"
+                >
+                  <Search className="h-4 w-4" aria-hidden="true" />
+                  Search
+                </button>
+              </li>
+              <li>
+                <Link
+                  href="/track"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex min-h-11 items-center gap-3 text-sm font-medium text-charcoal/80 hover:text-bottle transition-colors"
+                >
+                  <PackageSearch className="h-4 w-4" aria-hidden="true" />
+                  Track Order
+                </Link>
+              </li>
+            </ul>
+            <p className="mt-4 text-xs text-charcoal/50">{BRAND.location}</p>
           </div>
         </aside>
       </div>

@@ -28,6 +28,10 @@ interface AddItemInput {
   variant: ProductVariant;
   size: SizeOption;
   quantity?: number;
+  /** Exact SKU of the chosen color × size row — bypasses suffix reconstruction. */
+  sku?: string;
+  /** Live stock for the chosen color × size row; caps the line quantity. */
+  maxStock?: number;
 }
 
 interface CartContextValue {
@@ -84,13 +88,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const closeCart = useCallback(() => setIsCartOpen(false), []);
   const toggleCart = useCallback(() => setIsCartOpen((v) => !v), []);
 
-  const addItem = useCallback(({ product, variant, size, quantity = 1 }: AddItemInput) => {
+  const addItem = useCallback(({ product, variant, size, quantity = 1, sku, maxStock }: AddItemInput) => {
     const key = cartItemKey(product.id, variant.colorName, size.value);
+    const clamp = (q: number) =>
+      typeof maxStock === "number" ? Math.min(q, Math.max(0, maxStock)) : q;
     setItems((prev) => {
       const existing = prev.find((i) => i.key === key);
       if (existing) {
         return prev.map((i) =>
-          i.key === key ? { ...i, quantity: i.quantity + quantity } : i
+          i.key === key
+            ? { ...i, quantity: clamp(i.quantity + quantity), maxStock: maxStock ?? i.maxStock }
+            : i
         );
       }
       const item: CartItem = {
@@ -98,13 +106,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         productId: product.id,
         slug: product.slug,
         name: product.name,
-        image: product.images[0],
+        image: variant.images?.[0] ?? product.images[0],
         variantColor: variant.colorName,
         variantHex: variant.hex,
-        sku: skuForSize(variant.sku, size.value),
+        sku: sku ?? skuForSize(variant.sku, size.value),
         size: size.label,
-        quantity,
+        quantity: clamp(quantity),
         unitPrice: product.price,
+        maxStock,
       };
       return [...prev, item];
     });
@@ -151,7 +160,17 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setItems((prev) =>
       quantity <= 0
         ? prev.filter((i) => i.key !== key)
-        : prev.map((i) => (i.key === key ? { ...i, quantity } : i))
+        : prev.map((i) =>
+            i.key === key
+              ? {
+                  ...i,
+                  quantity:
+                    typeof i.maxStock === "number"
+                      ? Math.min(quantity, Math.max(1, i.maxStock))
+                      : quantity,
+                }
+              : i
+          )
     );
   }, []);
 

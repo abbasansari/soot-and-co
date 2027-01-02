@@ -1,6 +1,5 @@
 import Link from "next/link";
-import type { ProductCategory } from "@/lib/types";
-import { mockProducts } from "@/lib/mockProducts";
+import type { Product, ProductCategory } from "@/lib/types";
 
 const CATEGORIES: { name: ProductCategory; tagline: string }[] = [
   { name: "Egyptian Cotton", tagline: "Giza-grade breathability" },
@@ -9,7 +8,7 @@ const CATEGORIES: { name: ProductCategory; tagline: string }[] = [
   { name: "Festive & Eid", tagline: "Occasion-ready weaves" },
 ];
 
-export default function CategoryStrip() {
+export default function CategoryStrip({ products }: { products: Product[] }) {
   return (
     <section className="w-full max-w-6xl mx-auto px-6 py-14" aria-label="Shop by fabric">
       <div className="text-center mb-10">
@@ -22,7 +21,7 @@ export default function CategoryStrip() {
       </div>
       <ul className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         {CATEGORIES.map((cat) => {
-          const count = mockProducts.filter((p) => p.category === cat.name).length;
+          const count = products.filter((p) => p.category === cat.name).length;
           return (
             <li key={cat.name}>
               <Link

@@ -13,8 +13,14 @@ import type {
   ProductCollectionKind,
   ProductVariant,
   SizeOption,
+  VariantSizeStock,
 } from "@/lib/types";
-import { SIZE_OPTIONS } from "@/lib/types";
+import {
+  compareSizeOptions,
+  isUnstitchedSizeValue,
+  SIZE_OPTIONS,
+  SIZE_SKU_CODES,
+} from "@/lib/types";
 
 const PRODUCTS_CACHE_TAG = "products";
 const PRODUCTS_REVALIDATE_SECONDS = 300;
@@ -73,7 +79,21 @@ function toSizeOption(size: string): SizeOption {
 }
 
 function isUnstitchedSize(size: string): boolean {
-  return toSizeOption(size).value === "unstitched-4.5m" || size.startsWith("Unstitched");
+  return isUnstitchedSizeValue(toSizeOption(size).value);
+}
+
+const SIZE_SUFFIXES = new Set(Object.values(SIZE_SKU_CODES));
+
+/**
+ * Strips a trailing size code ("…-U45", "…-XL") to recover the color-level
+ * base SKU. SKUs that don't end in a known size code are returned as-is, so
+ * admin-entered SKUs like "A-B234" survive intact.
+ */
+function baseSku(sku: string): string {
+  const idx = sku.lastIndexOf("-");
+  if (idx <= 0) return sku;
+  const suffix = sku.slice(idx + 1).toUpperCase();
+  return SIZE_SUFFIXES.has(suffix) ? sku.slice(0, idx) : sku;
 }
 
 /**
@@ -107,7 +127,13 @@ function matchesCollection(
 function toCatalogProduct(product: ProductDoc): CatalogProduct {
   const colors = new Map<
     string,
-    { variant: ProductVariantRow; stock: number; sku: string }
+    {
+      variant: ProductVariantRow;
+      stock: number;
+      sku: string;
+      sizes: Map<string, VariantSizeStock>;
+      images: string[];
+    }
   >();
   const sizes = new Map<string, SizeOption>();
   const images = new Set<string>();
@@ -121,21 +147,45 @@ function toCatalogProduct(product: ProductDoc): CatalogProduct {
     sizes.set(sizeOption.value, sizeOption);
     variant.images?.forEach((image) => image && images.add(image));
 
-    const sku = variant.sku.replace(/-[^-]+$/, "");
+    const sku = baseSku(variant.sku);
     const existing = colors.get(variant.colorName);
     if (existing) {
       existing.stock += variant.stock;
     } else {
-      colors.set(variant.colorName, { variant, stock: variant.stock, sku });
+      colors.set(variant.colorName, {
+        variant,
+        stock: variant.stock,
+        sku,
+        sizes: new Map(),
+        images: [],
+      });
+    }
+    const color = colors.get(variant.colorName)!;
+    // First row wins for a duplicated color × size pair; stock still counts once.
+    if (!color.sizes.has(sizeOption.value)) {
+      color.sizes.set(sizeOption.value, {
+        size: sizeOption,
+        sku: variant.sku,
+        stock: variant.stock,
+      });
+    } else {
+      color.sizes.get(sizeOption.value)!.stock += variant.stock;
+    }
+    for (const image of variant.images ?? []) {
+      if (image && !color.images.includes(image)) color.images.push(image);
     }
   }
 
   const uiVariants: ProductVariant[] = Array.from(colors.values()).map(
-    ({ variant, stock, sku }) => ({
+    ({ variant, stock, sku, sizes: colorSizes, images: colorImages }) => ({
       colorName: variant.colorName,
       hex: variant.colorHex,
       stock,
       sku,
+      sizes: Array.from(colorSizes.values()).sort((a, b) =>
+        compareSizeOptions(a.size, b.size)
+      ),
+      images: colorImages,
     })
   );
   const totalStock = uiVariants.reduce((sum, variant) => sum + variant.stock, 0);
@@ -162,7 +212,7 @@ function toCatalogProduct(product: ProductDoc): CatalogProduct {
     collectionType: resolveCollectionType(product),
     careNotes: splitCareNotes(product.careNotes),
     variants: uiVariants,
-    sizes: Array.from(sizes.values()),
+    sizes: Array.from(sizes.values()).sort(compareSizeOptions),
     images: Array.from(images),
     createdAt: product.createdAt,
     stockStatus:
