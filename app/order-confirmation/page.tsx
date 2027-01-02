@@ -146,26 +146,32 @@ export default function OrderConfirmationPage() {
         </p>
       </section>
 
-      <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-4">
+      <div className="mt-8 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
         <Link
           href={`/track?order=${encodeURIComponent(order.orderId)}`}
-          className="flex min-h-12 items-center gap-2 bg-bottle px-8 py-3.5 rounded-md font-medium tracking-wide text-kora hover:bg-bottle/90 transition-colors"
+          className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center gap-3 whitespace-nowrap rounded-md bg-bottle px-5 text-sm font-medium tracking-wide text-kora transition-colors hover:bg-bottle/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bottle/40 focus-visible:ring-offset-2 focus-visible:ring-offset-kora"
         >
-          <Truck className="h-4 w-4" aria-hidden="true" />
+          <Truck className="h-4 w-4 shrink-0" aria-hidden="true" />
           Track This Order
         </Link>
         <a
           href={`${LINKS.whatsapp.split("?")[0]}?text=${waMsg}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-12 items-center gap-2 bg-whatsapp text-white px-8 py-3.5 rounded-md font-medium tracking-wide hover:opacity-90 transition-opacity"
+          className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center gap-3 whitespace-nowrap rounded-md border border-bottle/25 bg-[#EEF3F0] px-5 text-sm font-medium tracking-wide text-bottle transition-colors hover:bg-[#E5EEE9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bottle/40 focus-visible:ring-offset-2 focus-visible:ring-offset-kora"
         >
-          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+          <span className="relative flex items-center">
+            <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span
+              className="absolute -right-1 -top-1 h-1.5 w-1.5 rounded-full bg-whatsapp/80"
+              aria-hidden="true"
+            />
+          </span>
           Confirm via WhatsApp
         </a>
         <Link
           href="/shop"
-          className="flex min-h-12 items-center px-8 py-3.5 rounded-md border border-charcoal/25 text-charcoal font-medium tracking-wide hover:border-bottle hover:text-bottle transition-colors"
+          className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center gap-3 whitespace-nowrap rounded-md border border-brass/60 px-5 text-sm font-medium tracking-wide text-bottle transition-colors hover:border-brass hover:bg-sand/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bottle/40 focus-visible:ring-offset-2 focus-visible:ring-offset-kora"
         >
           Continue Shopping
         </Link>
