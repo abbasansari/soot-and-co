@@ -6,9 +6,12 @@ import {
   CheckCircle2,
   ChevronDown,
   Download,
+  Eye,
+  History,
   Inbox,
   Loader2,
   LogOut,
+  MessageCircle,
   Package,
   Pencil,
   Plus,
@@ -19,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { FULFILLMENT_STATUSES } from "@/lib/validation";
+import { LINKS } from "@/lib/constants";
 import {
   ProductFormModal,
   type AdminProductRecord,
@@ -34,6 +38,7 @@ interface AdminOrder {
   customer: {
     name: string;
     phone: string;
+    email?: string;
     city: string;
     address: string;
     notes?: string;
@@ -59,6 +64,11 @@ interface AdminOrder {
     courier?: string;
     trackingNumber?: string;
   };
+  statusHistory?: Array<{
+    status: OrderStatus;
+    note?: string | null;
+    at: string;
+  }>;
 }
 
 interface AdminProductVariant {
@@ -142,6 +152,31 @@ function stockBadge(stock: number): { label: string; className: string } {
     return { label: "Low Stock", className: "border-amber-700/25 bg-amber-50 text-amber-900" };
   }
   return { label: "In Stock", className: "border-emerald-700/20 bg-emerald-50 text-emerald-800" };
+}
+
+function normalizePhone(phone: string): string {
+  return phone.replace(/\D/g, "");
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function whatsappConfirmHref(order: AdminOrder): string {
+  const base = LINKS.whatsapp.split("?")[0];
+  const firstName = order.customer.name.trim().split(/\s+/)[0] || "there";
+  const itemsSummary = order.items
+    .map((item) => `${item.qty}× ${item.name} (${item.colorName}, size ${item.size})`)
+    .join("; ");
+  const methodLabel = order.payment.method === "COD" ? "Cash on Delivery" : order.payment.method.replace(/_/g, " ");
+  const paidNote = order.payment.isPaid ? "paid" : "payment pending verification";
+  const message = [
+    `Assalam-o-Alaikum ${firstName},`,
+    `Soot & Co. here — confirming order ${order.orderNumber}.`,
+    `Items: ${itemsSummary}.`,
+    `Total: PKR ${order.payment.totalPkr.toLocaleString("en-PK")} (${methodLabel}, ${paidNote}).`,
+    `Delivery city: ${order.customer.city}.`,
+    `Please reply to confirm your order.`,
+  ].join(" ");
+  return `${base}?text=${encodeURIComponent(message)}`;
 }
 
 async function readApi<T>(res: Response): Promise<T> {
@@ -268,6 +303,7 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const [drawerOrderId, setDrawerOrderId] = useState<string | null>(null);
   const [bulkStatus, setBulkStatus] = useState<OrderStatus>("CONFIRMED");
   const [bulkLoading, setBulkLoading] = useState(false);
   const [toast, setToast] = useState("");
@@ -326,6 +362,63 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
     for (const order of orders) result[order.fulfillment.status] += 1;
     return result;
   }, [orders]);
+
+  const orderKpis = useMemo(() => {
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayMs = todayStart.getTime();
+    let todaysOrders = 0;
+    let pendingCodPkr = 0;
+    let unverifiedPrepaid = 0;
+    for (const order of orders) {
+      if (new Date(order.createdAt).getTime() >= todayMs) todaysOrders += 1;
+      if (
+        order.payment.method === "COD" &&
+        (order.fulfillment.status === "PENDING" || order.fulfillment.status === "CONFIRMED")
+      ) {
+        pendingCodPkr += order.payment.totalPkr;
+      }
+      if (order.payment.method !== "COD" && !order.payment.isPaid) unverifiedPrepaid += 1;
+    }
+    return { todaysOrders, pendingCodPkr, unverifiedPrepaid };
+  }, [orders]);
+
+  const repeatOrderIds = useMemo(() => {
+    const flagged = new Set<string>();
+    const byPhone = new Map<string, AdminOrder[]>();
+    for (const order of orders) {
+      const phone = normalizePhone(order.customer.phone);
+      if (!phone) continue;
+      const list = byPhone.get(phone) ?? [];
+      list.push(order);
+      byPhone.set(phone, list);
+    }
+    for (const group of byPhone.values()) {
+      if (group.length < 2) continue;
+      const times = group.map((order) => new Date(order.createdAt).getTime());
+      group.forEach((order, index) => {
+        const hasNeighbor = times.some(
+          (time, otherIndex) => otherIndex !== index && Math.abs(time - times[index]) <= DAY_MS
+        );
+        if (hasNeighbor) flagged.add(order._id);
+      });
+    }
+    return flagged;
+  }, [orders]);
+
+  const drawerOrder = useMemo(
+    () => orders.find((order) => order._id === drawerOrderId) ?? null,
+    [orders, drawerOrderId]
+  );
+
+  useEffect(() => {
+    if (!drawerOrderId) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setDrawerOrderId(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawerOrderId]);
 
   const filteredProducts = useMemo(() => {
     const query = productSearch.trim().toLowerCase();
@@ -623,6 +716,22 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
           </div>
         ) : activeTab === "orders" ? (
           <div className="space-y-5">
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <KpiCard label="Today's Orders" value={String(orderKpis.todaysOrders)} hint="Placed since midnight" accent="bottle" />
+              <KpiCard label="Pending COD" value={money(orderKpis.pendingCodPkr)} hint="PENDING + CONFIRMED totals" accent="brass" />
+              <KpiCard
+                label="Unverified Prepaid"
+                value={String(orderKpis.unverifiedPrepaid)}
+                hint="Bank / wallet payments awaiting check"
+                accent={orderKpis.unverifiedPrepaid > 0 ? "amber" : "bottle"}
+              />
+              <KpiCard
+                label="Low Stock SKUs"
+                value={String(lowStockCount)}
+                hint="Variants at 3 units or fewer"
+                accent={lowStockCount > 0 ? "amber" : "bottle"}
+              />
+            </div>
             <div className="flex flex-col gap-4 border border-brass/40 bg-white/70 p-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-wrap gap-2">
                 {STATUS_FILTERS.map((status) => (
@@ -726,8 +835,10 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
                         order={order}
                         selected={selectedIds.has(order._id)}
                         expanded={expandedOrderId === order._id}
+                        isRepeat={repeatOrderIds.has(order._id)}
                         onToggleSelect={() => toggleOrder(order._id)}
                         onToggleExpand={() => setExpandedOrderId(expandedOrderId === order._id ? null : order._id)}
+                        onOpenDetails={() => setDrawerOrderId(order._id)}
                         onSaved={(updated) => {
                           setOrders((current) => current.map((item) => (item._id === updated._id ? updated : item)));
                           showToast(`${updated.orderNumber} updated.`);
@@ -917,6 +1028,10 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
         )}
       </section>
 
+      {drawerOrder && (
+        <OrderDrawer order={drawerOrder} onClose={() => setDrawerOrderId(null)} />
+      )}
+
       <ProductFormModal
         open={productForm.mode !== "closed"}
         product={productForm.mode === "edit" ? (productForm.product as unknown as AdminProductRecord) : null}
@@ -940,16 +1055,20 @@ function FragmentRow({
   order,
   selected,
   expanded,
+  isRepeat,
   onToggleSelect,
   onToggleExpand,
+  onOpenDetails,
   onSaved,
   onError,
 }: {
   order: AdminOrder;
   selected: boolean;
   expanded: boolean;
+  isRepeat: boolean;
   onToggleSelect: () => void;
   onToggleExpand: () => void;
+  onOpenDetails: () => void;
   onSaved: (order: AdminOrder) => void;
   onError: (message: string) => void;
 }) {
@@ -960,8 +1079,20 @@ function FragmentRow({
           <input type="checkbox" checked={selected} onChange={onToggleSelect} className="mt-1 h-4 w-4 accent-[#1B3B2B]" aria-label={`Select ${order.orderNumber}`} />
         </td>
         <td className="px-4 py-4">
-          <div className="font-semibold text-charcoal">{order.orderNumber}</div>
+          <button
+            type="button"
+            onClick={onOpenDetails}
+            className="font-semibold text-bottle underline decoration-brass/50 underline-offset-4 transition hover:text-charcoal"
+          >
+            {order.orderNumber}
+          </button>
           <div className="mt-1 text-xs text-charcoal/50">{new Date(order.createdAt).toLocaleString("en-PK")}</div>
+          {isRepeat && (
+            <span className="mt-2 inline-flex items-center gap-1 border border-amber-700/30 bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-amber-900">
+              <AlertTriangle className="h-3 w-3" />
+              Repeat (24h)
+            </span>
+          )}
         </td>
         <td className="px-4 py-4">
           <div className="font-medium text-charcoal">{order.customer.name}</div>
@@ -995,14 +1126,25 @@ function FragmentRow({
         </td>
         <td className="px-4 py-4 font-semibold text-charcoal">{money(order.payment.totalPkr)}</td>
         <td className="px-4 py-4 text-right">
-          <button
-            type="button"
-            onClick={onToggleExpand}
-            className="inline-flex items-center gap-1 border border-brass/50 px-3 py-2 text-xs font-bold uppercase tracking-[0.12em] text-charcoal transition hover:border-bottle hover:text-bottle"
-          >
-            {expanded ? "Close" : "Manage"}
-            <ChevronDown className={`h-4 w-4 transition ${expanded ? "rotate-180" : ""}`} />
-          </button>
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={onOpenDetails}
+              aria-label={`View details for ${order.orderNumber}`}
+              title="Order details"
+              className="inline-flex items-center justify-center border border-brass/50 p-2 text-charcoal transition hover:border-bottle hover:text-bottle"
+            >
+              <Eye className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onToggleExpand}
+              className="inline-flex items-center gap-1 border border-brass/50 px-3 py-2 text-xs font-bold uppercase tracking-[0.12em] text-charcoal transition hover:border-bottle hover:text-bottle"
+            >
+              {expanded ? "Close" : "Manage"}
+              <ChevronDown className={`h-4 w-4 transition ${expanded ? "rotate-180" : ""}`} />
+            </button>
+          </div>
         </td>
       </tr>
       {expanded && (
@@ -1013,5 +1155,198 @@ function FragmentRow({
         </tr>
       )}
     </>
+  );
+}
+
+function KpiCard({
+  label,
+  value,
+  hint,
+  accent,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  accent: "bottle" | "brass" | "amber";
+}) {
+  const accentBar =
+    accent === "amber"
+      ? "bg-amber-600"
+      : accent === "brass"
+        ? "bg-brass"
+        : "bg-bottle";
+  return (
+    <div className="relative overflow-hidden border border-brass/40 bg-white/80 p-4 pl-5">
+      <span className={`absolute inset-y-0 left-0 w-1 ${accentBar}`} aria-hidden="true" />
+      <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-charcoal/50">{label}</div>
+      <div className="mt-1 font-serif text-2xl text-bottle sm:text-3xl">{value}</div>
+      <div className="mt-1 text-xs text-charcoal/55">{hint}</div>
+    </div>
+  );
+}
+
+function OrderDrawer({ order, onClose }: { order: AdminOrder; onClose: () => void }) {
+  const history = [...(order.statusHistory ?? [])].sort(
+    (a, b) => new Date(a.at).getTime() - new Date(b.at).getTime()
+  );
+
+  return (
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={`Order ${order.orderNumber}`}>
+      <div className="absolute inset-0 bg-charcoal/50 backdrop-blur-[2px]" onClick={onClose} />
+      <aside className="absolute right-0 top-0 flex h-full w-full max-w-xl flex-col bg-kora shadow-2xl">
+        <div className="flex items-start justify-between gap-4 border-b border-brass/40 bg-white/70 px-5 py-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-serif text-2xl text-bottle">{order.orderNumber}</h2>
+              <span className={`inline-flex border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] ${statusTone(order.fulfillment.status)}`}>
+                {STATUS_LABELS[order.fulfillment.status]}
+              </span>
+              <span className="inline-flex border border-brass/50 bg-brass/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-[#6f5a35]">
+                {order.payment.method === "COD" ? "COD" : order.payment.method.replace(/_/g, " ")}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-charcoal/55">Placed {new Date(order.createdAt).toLocaleString("en-PK")}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close order details"
+            className="border border-brass/50 bg-kora p-2 text-charcoal transition hover:border-bottle hover:text-bottle"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+          <section>
+            <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-charcoal/55">Customer &amp; Delivery</h3>
+            <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-charcoal/45">Name</dt>
+                <dd className="mt-0.5 text-charcoal">{order.customer.name}</dd>
+              </div>
+              <div>
+                <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-charcoal/45">Phone</dt>
+                <dd className="mt-0.5 text-charcoal">{order.customer.phone}</dd>
+              </div>
+              {order.customer.email && (
+                <div className="sm:col-span-2">
+                  <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-charcoal/45">Email</dt>
+                  <dd className="mt-0.5 text-charcoal">{order.customer.email}</dd>
+                </div>
+              )}
+              <div>
+                <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-charcoal/45">City</dt>
+                <dd className="mt-0.5 text-charcoal">{order.customer.city}</dd>
+              </div>
+              <div>
+                <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-charcoal/45">Courier</dt>
+                <dd className="mt-0.5 text-charcoal">
+                  {order.fulfillment.courier || "—"}
+                  {order.fulfillment.trackingNumber && (
+                    <span className="ml-2 font-mono text-xs text-charcoal/60">{order.fulfillment.trackingNumber}</span>
+                  )}
+                </dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-charcoal/45">Shipping Address</dt>
+                <dd className="mt-0.5 leading-6 text-charcoal">{order.customer.address}</dd>
+              </div>
+              {order.customer.notes && (
+                <div className="sm:col-span-2">
+                  <dt className="text-[10px] font-bold uppercase tracking-[0.14em] text-charcoal/45">Customer Notes</dt>
+                  <dd className="mt-0.5 leading-6 text-charcoal/75">{order.customer.notes}</dd>
+                </div>
+              )}
+            </dl>
+          </section>
+
+          <section>
+            <h3 className="text-xs font-bold uppercase tracking-[0.16em] text-charcoal/55">Items</h3>
+            <div className="mt-3 overflow-x-auto border border-brass/30">
+              <table className="min-w-[420px] w-full text-left text-sm">
+                <thead className="bg-sand/80 text-[10px] uppercase tracking-[0.14em] text-charcoal/55">
+                  <tr>
+                    <th className="px-3 py-2">Item</th>
+                    <th className="px-3 py-2">Color / Size</th>
+                    <th className="px-3 py-2 text-right">Qty</th>
+                    <th className="px-3 py-2 text-right">Unit</th>
+                    <th className="px-3 py-2 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-brass/20">
+                  {order.items.map((item) => (
+                    <tr key={`${item.sku}-${item.size}`}>
+                      <td className="px-3 py-2.5 text-charcoal">{item.name}</td>
+                      <td className="px-3 py-2.5 text-charcoal/70">
+                        {item.colorName} · {item.size}
+                      </td>
+                      <td className="px-3 py-2.5 text-right text-charcoal/75">{item.qty}</td>
+                      <td className="px-3 py-2.5 text-right text-charcoal/75">{money(item.pricePkr)}</td>
+                      <td className="px-3 py-2.5 text-right font-semibold text-charcoal">{money(item.pricePkr * item.qty)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="border-t border-brass/40 bg-sand/50 text-sm">
+                  <tr>
+                    <td colSpan={4} className="px-3 py-2.5 text-right text-charcoal/60">
+                      Subtotal {money(order.payment.subtotalPkr)}
+                      {order.payment.discountPkr > 0 && ` · Discount −${money(order.payment.discountPkr)}`}
+                      {order.payment.shippingPkr > 0 && ` · Shipping ${money(order.payment.shippingPkr)}`}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-bold text-bottle">{money(order.payment.totalPkr)}</td>
+                  </tr>
+                  <tr>
+                    <td colSpan={5} className="px-3 pb-2.5 text-right text-xs font-semibold uppercase tracking-[0.12em] text-charcoal/55">
+                      {order.payment.method === "COD" ? "Cash on Delivery" : order.payment.method.replace(/_/g, " ")} ·{" "}
+                      <span className={order.payment.isPaid ? "text-emerald-700" : "text-amber-800"}>
+                        {order.payment.isPaid ? "Paid" : "Unpaid"}
+                      </span>
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </section>
+
+          <section>
+            <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-charcoal/55">
+              <History className="h-4 w-4 text-brass" />
+              Status History
+            </h3>
+            {history.length === 0 ? (
+              <p className="mt-3 text-sm text-charcoal/55">No status updates recorded yet.</p>
+            ) : (
+              <ol className="mt-3 space-y-3 border-l-2 border-brass/40 pl-4">
+                {history.map((entry, index) => (
+                  <li key={`${entry.at}-${index}`} className="relative">
+                    <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-kora bg-brass" aria-hidden="true" />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={`inline-flex border px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] ${statusTone(entry.status)}`}>
+                        {STATUS_LABELS[entry.status]}
+                      </span>
+                      <span className="text-xs text-charcoal/50">{new Date(entry.at).toLocaleString("en-PK")}</span>
+                    </div>
+                    {entry.note && <p className="mt-1 text-sm leading-5 text-charcoal/70">{entry.note}</p>}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        </div>
+
+        <div className="border-t border-brass/40 bg-white/70 px-5 py-4">
+          <a
+            href={whatsappConfirmHref(order)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex w-full items-center justify-center gap-2 bg-whatsapp px-4 py-3 text-xs font-bold uppercase tracking-[0.16em] text-white transition hover:opacity-90"
+          >
+            <MessageCircle className="h-4 w-4" />
+            Confirm on WhatsApp
+          </a>
+        </div>
+      </aside>
+    </div>
   );
 }
