@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Home, Loader2, Package, PackageCheck, PackageOpen, Truck } from "lucide-react";
 import { formatPKR } from "@/lib/mockProducts";
 
@@ -44,35 +44,39 @@ const inputCls =
   "w-full rounded-md border border-brass/40 bg-kora px-3 py-2.5 text-sm text-charcoal placeholder:text-charcoal/35 focus:outline-none focus:ring-1 focus:ring-bottle";
 const labelCls = "block text-xs font-medium tracking-wide text-charcoal/70 mb-1.5";
 
+type FieldErrors = { orderNumber?: string; phone?: string };
+
 export default function TrackOrderForm({
   initialOrderNumber = "",
+  initialPhone = "",
 }: {
   initialOrderNumber?: string;
+  initialPhone?: string;
 }) {
   const [orderNumber, setOrderNumber] = useState(initialOrderNumber);
-  const [phone, setPhone] = useState("");
-  const [errors, setErrors] = useState<{ orderNumber?: string; phone?: string }>({});
+  const [phone, setPhone] = useState(initialPhone);
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [order, setOrder] = useState<TrackedOrder | null>(null);
+  const autoLookupDone = useRef(false);
 
-  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const next: typeof errors = {};
-    if (!/^SC-\d{4,6}$/i.test(orderNumber.trim()))
+  async function lookup(orderNum: string, phoneNum: string) {
+    const next: FieldErrors = {};
+    if (!/^SC-\d{4,6}$/i.test(orderNum.trim()))
       next.orderNumber = "Enter your Order ID, e.g. SC-27001";
-    if (!/^(\+?92|0)?3\d{9}$/.test(phone.replace(/[\s()-]/g, "")))
+    if (!/^(\+?92|0)?3\d{9}$/.test(phoneNum.replace(/[\s()-]/g, "")))
       next.phone = "Enter the 03XX-XXXXXXX number used at checkout";
     setErrors(next);
-    if (Object.keys(next).length > 0 || loading) return;
+    if (Object.keys(next).length > 0) return;
 
     setLoading(true);
     setSubmitError(null);
     setOrder(null);
     try {
       const params = new URLSearchParams({
-        orderNumber: orderNumber.trim().toUpperCase(),
-        phone: phone.trim(),
+        orderNumber: orderNum.trim().toUpperCase(),
+        phone: phoneNum.trim(),
       });
       const res = await fetch(`/api/orders/track?${params}`);
       const json = (await res.json().catch(() => null)) as {
@@ -96,6 +100,23 @@ export default function TrackOrderForm({
       setLoading(false);
     }
   }
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (loading) return;
+    await lookup(orderNumber, phone);
+  }
+
+  // One-tap links (e.g. from the confirmation email) arrive with both the
+  // Order ID and phone pre-filled — run the lookup automatically.
+  useEffect(() => {
+    if (autoLookupDone.current) return;
+    if (initialOrderNumber.trim() && initialPhone.trim()) {
+      autoLookupDone.current = true;
+      void lookup(initialOrderNumber, initialPhone);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const stepIndex = STATUS_STEPS.findIndex((s) => s.key === order?.status);
 

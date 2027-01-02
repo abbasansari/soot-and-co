@@ -10,6 +10,7 @@ import {
 import { Order } from "@/models/Order";
 import { Product } from "@/models/Product";
 import { clientIp, getRateLimiter, tooManyRequests } from "@/lib/rateLimit";
+import { sendOrderConfirmationEmail } from "@/lib/email";
 import { sendOrderNotifications } from "@/lib/notifications";
 
 export const runtime = "nodejs";
@@ -231,6 +232,13 @@ export async function POST(req: Request) {
         await sendOrderNotifications(createdOrder);
       } catch (err) {
         console.error("[notifications] Post-order notification failed:", err);
+      }
+      // Customer-facing confirmation — fully isolated so a Resend outage can
+      // never fail the order or touch the 201 response.
+      try {
+        await sendOrderConfirmationEmail(createdOrder);
+      } catch (err) {
+        console.error("[email] Order confirmation email failed:", err);
       }
     });
 

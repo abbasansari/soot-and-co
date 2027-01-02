@@ -9,14 +9,18 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-type TrackSearchParams = Promise<{ order?: string }>;
+type TrackSearchParams = Promise<{
+  order?: string;
+  orderId?: string;
+  phone?: string;
+}>;
 
 export default async function TrackPage({
   searchParams,
 }: {
   searchParams: TrackSearchParams;
 }) {
-  const { order } = await searchParams;
+  const { order, orderId, phone } = await searchParams;
 
   return (
     <main className="flex-1 w-full">
@@ -32,7 +36,10 @@ export default async function TrackPage({
             used at checkout.
           </p>
         </div>
-        <TrackOrderForm initialOrderNumber={order ?? ""} />
+        <TrackOrderForm
+          initialOrderNumber={orderId ?? order ?? ""}
+          initialPhone={phone ?? ""}
+        />
       </div>
     </main>
   );
