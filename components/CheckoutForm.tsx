@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CreditCard, Loader2, Package, Truck } from "lucide-react";
@@ -111,6 +111,43 @@ function formatPkPhone(raw: string): string {
   return `${digits.slice(0, 4)}-${digits.slice(4)}`;
 }
 const LAST_ORDER_KEY = "sootco-last-order";
+const DRAFT_KEY = "soot_checkout_draft_v1";
+
+const PAYMENT_METHODS: PaymentMethod[] = ["cod", "bank-transfer", "easypaisa", "jazzcash"];
+
+const EMPTY_FORM: CustomerInfo = {
+  fullName: "",
+  phone: "",
+  email: "",
+  city: "",
+  address: "",
+  notes: "",
+};
+
+interface CheckoutDraft {
+  form: CustomerInfo;
+  payment: PaymentMethod;
+}
+
+/** Coerces stored/remote JSON into a safe draft; phone is re-normalized. */
+function sanitizeDraft(raw: unknown): CheckoutDraft {
+  const d = (raw ?? {}) as Partial<CheckoutDraft>;
+  const f = (d.form ?? {}) as Partial<CustomerInfo>;
+  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  return {
+    form: {
+      fullName: str(f.fullName),
+      phone: formatPkPhone(str(f.phone)),
+      email: str(f.email),
+      city: str(f.city),
+      address: str(f.address),
+      notes: str(f.notes),
+    },
+    payment: PAYMENT_METHODS.includes(d.payment as PaymentMethod)
+      ? (d.payment as PaymentMethod)
+      : "cod",
+  };
+}
 
 const inputCls =
   "w-full rounded-md border border-brass/40 bg-kora px-3 py-2.5 text-sm text-charcoal placeholder:text-charcoal/35 focus:outline-none focus:ring-1 focus:ring-bottle";
@@ -120,15 +157,9 @@ export default function CheckoutForm() {
   const router = useRouter();
   const { items, subtotal, clearCart } = useCart();
 
-  const [form, setForm] = useState<CustomerInfo>({
-    fullName: "",
-    phone: "",
-    email: "",
-    city: "",
-    address: "",
-    notes: "",
-  });
+  const [form, setForm] = useState<CustomerInfo>(EMPTY_FORM);
   const [payment, setPayment] = useState<PaymentMethod>("cod");
+  const [hydrated, setHydrated] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof CustomerInfo, string>>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -139,8 +170,75 @@ export default function CheckoutForm() {
       ? crypto.randomUUID()
       : `key-${Date.now()}-${Math.random().toString(36).slice(2)}`
   );
-  // Honeypot — invisible to humans, tempting to bots.
+  // Honeypot — invisible to humans, tempting to bots. Never persisted.
   const [website, setWebsite] = useState("");
+
+  // Hydrate the saved draft once on mount, then mirror changes made in other
+  // tabs. The field currently focused in this tab is left untouched so remote
+  // updates can't clobber in-progress typing.
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(DRAFT_KEY);
+      if (raw) {
+        const draft = sanitizeDraft(JSON.parse(raw));
+        setForm(draft.form);
+        setPayment(draft.payment);
+      }
+    } catch {
+      // ignore corrupt draft
+    }
+    setHydrated(true);
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== DRAFT_KEY) return;
+      let draft: CheckoutDraft;
+      try {
+        draft = sanitizeDraft(e.newValue ? JSON.parse(e.newValue) : null);
+      } catch {
+        return;
+      }
+      const active = document.activeElement;
+      const activeId = active instanceof HTMLElement ? active.id : "";
+      const paymentFocused = active instanceof HTMLInputElement && active.name === "payment";
+      setForm((prev) => {
+        const next = { ...prev };
+        (Object.keys(next) as (keyof CustomerInfo)[]).forEach((k) => {
+          if (k !== activeId) next[k] = draft.form[k] ?? "";
+        });
+        return next;
+      });
+      if (!paymentFocused) setPayment(draft.payment);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // Debounced persist — keeps typing snappy while still saving promptly.
+  useEffect(() => {
+    if (!hydrated) return;
+    const t = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(
+          DRAFT_KEY,
+          JSON.stringify({ form, payment } satisfies CheckoutDraft)
+        );
+      } catch {
+        // storage full/unavailable — the draft just won't survive a reload
+      }
+    }, 250);
+    return () => window.clearTimeout(t);
+  }, [form, payment, hydrated]);
+
+  function clearDraft() {
+    setForm(EMPTY_FORM);
+    setPayment("cod");
+    setErrors({});
+    try {
+      window.localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      // ignore
+    }
+  }
 
   const shipping = subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : 250;
   const discount = payment !== "cod" ? Math.round(subtotal * 0.05) : 0;
@@ -186,6 +284,11 @@ export default function CheckoutForm() {
         idempotencyKey,
         website,
       });
+      try {
+        window.localStorage.removeItem(DRAFT_KEY);
+      } catch {
+        // ignore
+      }
       sessionStorage.setItem(
         LAST_ORDER_KEY,
         JSON.stringify({
@@ -452,6 +555,15 @@ export default function CheckoutForm() {
           <p className="mt-3 text-center text-[11px] text-charcoal/50">
             By placing this order you agree to our delivery &amp; exchange policy.
           </p>
+          {hydrated && (
+            <button
+              type="button"
+              onClick={clearDraft}
+              className="mt-2 w-full text-center text-[11px] text-charcoal/45 underline underline-offset-2 hover:text-charcoal/70 transition-colors"
+            >
+              Clear saved info
+            </button>
+          )}
         </div>
       </aside>
     </form>
