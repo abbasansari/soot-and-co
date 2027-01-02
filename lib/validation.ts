@@ -22,8 +22,11 @@ export const VARIANT_SIZES = [
   "XL",
 ] as const;
 
-export const PRODUCT_COLLECTION_TYPES = ["unstitched", "stitched"] as const;
+export const PRODUCT_COLLECTION_TYPES = ["unstitched", "stitched", "both"] as const;
 export type ProductCollectionType = (typeof PRODUCT_COLLECTION_TYPES)[number];
+
+export const PRODUCT_STATUSES = ["draft", "published"] as const;
+export type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 
 const imageUrlSchema = z
   .string()
@@ -32,6 +35,18 @@ const imageUrlSchema = z
   .refine((value) => value === "" || /^https?:\/\//.test(value), {
     message: "Image URLs must start with http:// or https://",
   });
+
+const productImageMetaSchema = z.object({
+  url: z
+    .string()
+    .trim()
+    .max(600)
+    .refine((value) => /^https?:\/\//.test(value), {
+      message: "Image URLs must start with http:// or https://",
+    }),
+  alt: z.string().trim().max(200).optional().or(z.literal("")),
+  colorName: z.string().trim().max(60).optional().or(z.literal("")),
+});
 
 const productVariantInputSchema = z.object({
   sku: z.string().trim().min(1, "SKU is required").max(60),
@@ -88,6 +103,8 @@ const adminProductFields = {
   weave: z.string().trim().max(200).optional().or(z.literal("")),
   cutLength: z.string().trim().max(60).optional().or(z.literal("")),
   images: z.array(imageUrlSchema).max(12).optional(),
+  imageMeta: z.array(productImageMetaSchema).max(12).optional(),
+  status: z.enum(PRODUCT_STATUSES).optional(),
   isActive: z.boolean().optional(),
   isFeatured: z.boolean().optional(),
   variants: z.array(productVariantInputSchema).min(1, "Add at least one variant.").max(200),

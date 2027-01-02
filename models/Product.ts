@@ -21,6 +21,15 @@ const variantSchema = new Schema(
   { _id: false }
 );
 
+const imageMetaSchema = new Schema(
+  {
+    url: { type: String, required: true, trim: true, maxlength: 600 },
+    alt: { type: String, trim: true, maxlength: 200 },
+    colorName: { type: String, trim: true, maxlength: 60 },
+  },
+  { _id: false }
+);
+
 const productSchema = new Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 160 },
@@ -38,6 +47,13 @@ const productSchema = new Schema(
     weave: { type: String, trim: true, maxlength: 200 },
     cutLength: { type: String, default: "4.5m", trim: true, maxlength: 60 },
     images: { type: [String], default: [] },
+    imageMeta: { type: [imageMetaSchema], default: [] },
+    status: {
+      type: String,
+      enum: ["draft", "published"],
+      default: "published",
+      index: true,
+    },
     collectionType: {
       type: String,
       enum: PRODUCT_COLLECTION_TYPES as unknown as string[],

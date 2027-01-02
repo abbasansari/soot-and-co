@@ -56,12 +56,18 @@ export interface AdminWaitlistEntry {
   createdAt: string;
 }
 
+export interface AdminProductImageMeta {
+  url: string;
+  alt?: string;
+  colorName?: string;
+}
+
 export interface AdminProduct {
   _id: string;
   name: string;
   slug: string;
   category: string;
-  collectionType?: "unstitched" | "stitched";
+  collectionType?: "unstitched" | "stitched" | "both";
   pricePkr: number;
   compareAtPricePkr?: number | null;
   description?: string;
@@ -70,9 +76,28 @@ export interface AdminProduct {
   weave?: string;
   cutLength?: string;
   images?: string[];
+  imageMeta?: AdminProductImageMeta[];
+  status?: "draft" | "published";
   isActive: boolean;
   isFeatured: boolean;
   variants: AdminProductVariant[];
+  createdAt?: string;
+}
+
+/** Display status: drafts are never live; published-but-inactive shows as Inactive. */
+export type AdminProductDisplayStatus = "draft" | "published" | "inactive";
+
+export function productDisplayStatus(product: AdminProduct): AdminProductDisplayStatus {
+  if (product.status === "draft") return "draft";
+  return product.isActive ? "published" : "inactive";
+}
+
+export function variantCountLabel(count: number): string {
+  return `${count} variant${count === 1 ? "" : "s"}`;
+}
+
+export function totalStock(product: AdminProduct): number {
+  return product.variants.reduce((sum, variant) => sum + variant.stock, 0);
 }
 
 export interface ApiEnvelope<T> {

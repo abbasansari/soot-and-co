@@ -276,6 +276,18 @@ export async function getCachedProductBySlug(slug: string): Promise<CatalogProdu
   return fetchProductBySlug(slug.trim().toLowerCase());
 }
 
+/**
+ * Uncached lookup for the admin draft preview — returns a product regardless
+ * of `isActive`/`status`. Callers must verify the admin session first.
+ */
+export async function getAdminProductBySlug(slug: string): Promise<CatalogProduct | null> {
+  await connectDB();
+  const product = (await Product.findOne({
+    slug: slug.trim().toLowerCase(),
+  }).lean()) as unknown as ProductDoc | null;
+  return product ? toCatalogProduct(product) : null;
+}
+
 export async function getCachedCollectionProducts(
   collection: ProductCollection
 ): Promise<CatalogProduct[]> {

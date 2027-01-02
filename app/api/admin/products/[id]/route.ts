@@ -4,6 +4,12 @@ import { connectDB } from "@/lib/db";
 import { fail, handleRouteError, ok } from "@/lib/apiResponse";
 import { isAdminRequest } from "@/lib/adminAuth";
 import { adminProductPatchSchema } from "@/lib/validation";
+import {
+  findConflictingSkus,
+  resolveStatusFlags,
+  uniqueProductSlug,
+  variantImagesFor,
+} from "@/lib/adminProducts";
 import { Product } from "@/models/Product";
 
 export const runtime = "nodejs";
@@ -18,8 +24,9 @@ function isUnstitchedSize(size: string): boolean {
 function inferCollectionType(sizes: string[]) {
   const hasUnstitched = sizes.some(isUnstitchedSize);
   const hasStitched = sizes.some((size) => !isUnstitchedSize(size));
-  if (hasUnstitched && !hasStitched) return "unstitched";
-  if (hasStitched && !hasUnstitched) return "stitched";
+  if (hasUnstitched && hasStitched) return "both";
+  if (hasUnstitched) return "unstitched";
+  if (hasStitched) return "stitched";
   return undefined;
 }
 
@@ -33,24 +40,31 @@ export async function PATCH(req: Request, { params }: RouteContext) {
     const input = adminProductPatchSchema.parse(await req.json());
     await connectDB();
 
-    const existing = await Product.findById(id, { variants: 1, images: 1 }).lean();
+    const existing = await Product.findById(id, {
+      slug: 1,
+      status: 1,
+      isActive: 1,
+      variants: 1,
+      images: 1,
+      imageMeta: 1,
+    }).lean();
     if (!existing) return fail("Product not found.", 404);
 
     if (input.variants) {
-      const skus = input.variants.map((variant) => variant.sku);
-      const clashes = await Product.find(
-        { _id: { $ne: id }, "variants.sku": { $in: skus } },
-        { "variants.sku": 1 }
-      ).lean();
-      const taken = new Set<string>();
-      for (const product of clashes) {
-        for (const variant of product.variants ?? []) taken.add(variant.sku);
-      }
-      const conflicts = skus.filter((sku) => taken.has(sku));
+      const conflicts = await findConflictingSkus(
+        input.variants.map((variant) => variant.sku),
+        id
+      );
       if (conflicts.length > 0) {
         return fail(`These SKUs already exist on another product: ${conflicts.join(", ")}.`, 409);
       }
     }
+
+    // Slug is editable but must stay unique; uniquify when the caller changes it.
+    const slug =
+      input.slug && input.slug !== existing.slug
+        ? await uniqueProductSlug(input.slug, id)
+        : undefined;
 
     const collectionType =
       input.collectionType ??
@@ -59,19 +73,37 @@ export async function PATCH(req: Request, { params }: RouteContext) {
         : undefined) ??
       undefined;
 
+    const statusFlags = resolveStatusFlags(
+      { status: input.status, isActive: input.isActive },
+      { status: existing.status, isActive: existing.isActive }
+    );
+
+    const nextImages = input.images?.filter(Boolean);
+    const imageMeta = (input.imageMeta ?? existing.imageMeta ?? [])
+      .filter((meta) => (nextImages ?? existing.images ?? []).includes(meta.url))
+      .map((meta) => ({
+        url: meta.url,
+        alt: meta.alt || undefined,
+        colorName: meta.colorName || undefined,
+      }));
+
     const update: Record<string, unknown> = {
       name: input.name,
+      slug,
       category: input.category,
       description: input.description,
       urduTagline: input.urduName,
       pricePkr: input.pricePkr,
-      compareAtPricePkr: input.compareAtPricePkr ?? null,
+      compareAtPricePkr:
+        input.compareAtPricePkr === undefined ? undefined : (input.compareAtPricePkr ?? null),
       gsm: input.gsm,
       weave: input.weave,
       cutLength: input.cutLength,
-      images: input.images?.filter(Boolean),
+      images: nextImages,
+      imageMeta: input.imageMeta !== undefined || nextImages !== undefined ? imageMeta : undefined,
+      status: statusFlags.status,
       isFeatured: input.isFeatured,
-      isActive: input.isActive,
+      isActive: statusFlags.isActive ?? input.isActive,
       collectionType,
       // Only rewrite variant photography when the caller sent an image list;
       // otherwise keep whatever each variant already carries.
@@ -82,9 +114,15 @@ export async function PATCH(req: Request, { params }: RouteContext) {
             colorHex: variant.colorHex,
             size: variant.size,
             stock: variant.stock,
-            ...(input.images
-              ? { images: input.images.filter(Boolean) }
-              : { images: (existing.images ?? []).filter(Boolean) }),
+            ...(nextImages || input.imageMeta
+              ? {
+                  images: variantImagesFor(
+                    variant.colorName,
+                    nextImages ?? (existing.images ?? []).filter(Boolean),
+                    imageMeta
+                  ),
+                }
+              : {}),
           }))
         : undefined,
     };

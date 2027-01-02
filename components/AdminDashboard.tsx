@@ -16,7 +16,12 @@ import { AdminSidebar, type AdminNavItem } from "@/components/admin/AdminSidebar
 import { OrdersView } from "@/components/admin/OrdersView";
 import { InventoryView } from "@/components/admin/InventoryView";
 import { WaitlistView } from "@/components/admin/WaitlistView";
-import { OverflowMenu } from "@/components/admin/shared";
+import {
+  ProductEditor,
+  duplicateForm,
+  type AdminProductInput,
+} from "@/components/admin/ProductEditor";
+import { ConfirmDialog, OverflowMenu } from "@/components/admin/shared";
 import {
   readApi,
   type AdminOrder,
@@ -25,6 +30,17 @@ import {
 } from "@/components/admin/types";
 
 type Tab = "orders" | "inventory" | "waitlist";
+
+type EditorState =
+  | { mode: "closed" }
+  | { mode: "create"; prefill: AdminProductInput | null }
+  | { mode: "edit"; product: AdminProduct };
+
+/** Pending "leave the editor" action awaiting the discard-changes dialog. */
+type PendingExit =
+  | { type: "tab"; tab: Tab }
+  | { type: "close" }
+  | { type: "duplicate"; product: AdminProduct };
 
 const SECTION_TITLES: Record<Tab, { title: string; subtitle: string }> = {
   orders: { title: "Orders", subtitle: "Confirm, pack, and dispatch storefront orders." },
@@ -44,6 +60,11 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
   const [waitlistTotal, setWaitlistTotal] = useState(0);
   const [toast, setToast] = useState("");
   const [revalidating, setRevalidating] = useState(false);
+  const [editor, setEditor] = useState<EditorState>({ mode: "closed" });
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [pendingExit, setPendingExit] = useState<PendingExit | null>(null);
+
+  const editorOpen = editor.mode !== "closed";
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -121,6 +142,76 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
     window.location.href = "/admin/login";
   }
 
+  // ---- product editor routing + unsaved-changes guard ----
+
+  function requestTab(tab: Tab) {
+    if (editorOpen && editorDirty) {
+      setPendingExit({ type: "tab", tab });
+      return;
+    }
+    setEditor({ mode: "closed" });
+    setActiveTab(tab);
+  }
+
+  function requestCloseEditor() {
+    if (editorDirty) {
+      setPendingExit({ type: "close" });
+      return;
+    }
+    setEditor({ mode: "closed" });
+  }
+
+  function requestDuplicate(product: AdminProduct) {
+    if (editorOpen && editorDirty) {
+      setPendingExit({ type: "duplicate", product });
+      return;
+    }
+    setEditor({ mode: "create", prefill: duplicateForm(product) });
+  }
+
+  function resolvePendingExit() {
+    const pending = pendingExit;
+    setPendingExit(null);
+    if (!pending) return;
+    setEditorDirty(false);
+    if (pending.type === "tab") {
+      setEditor({ mode: "closed" });
+      setActiveTab(pending.tab);
+    } else if (pending.type === "close") {
+      setEditor({ mode: "closed" });
+    } else {
+      setEditor({ mode: "create", prefill: duplicateForm(pending.product) });
+    }
+  }
+
+  const handleProductSaved = useCallback(
+    async (saved: AdminProduct) => {
+      setProducts((current) => {
+        const index = current.findIndex((item) => item._id === saved._id);
+        if (index === -1) return [...current, saved];
+        const next = [...current];
+        next[index] = saved;
+        return next;
+      });
+      setEditorDirty(false);
+      setEditor({ mode: "closed" });
+      showToast(
+        `${saved.name} ${
+          saved.status === "draft" ? "saved as a draft." : saved.isActive ? "is live." : "saved."
+        }`
+      );
+      try {
+        const data = await readApi<{ products: AdminProduct[] }>(
+          await fetch("/api/admin/products")
+        );
+        setProducts(data.products);
+      } catch {
+        // The saved product is already upserted; a failed refresh is non-fatal.
+      }
+    },
+    [showToast]
+  );
+
   const overflowItems = [
     {
       label: revalidating ? "Refreshing…" : "Refresh storefront cache",
@@ -158,6 +249,7 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
   return (
     <div className="min-h-screen bg-kora">
       {/* Mobile top bar */}
+      {!editorOpen && (
       <div className="sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-brass/40 bg-kora/95 px-4 py-3 backdrop-blur md:hidden">
         <button
           type="button"
@@ -173,6 +265,7 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
         </div>
         <OverflowMenu items={overflowItems} />
       </div>
+      )}
 
       <div className="md:flex">
         <AdminSidebar
@@ -180,12 +273,13 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
           active={activeTab}
           collapsed={sidebarCollapsed}
           mobileOpen={mobileNavOpen}
-          onSelect={(key) => setActiveTab(key as Tab)}
+          onSelect={(key) => requestTab(key as Tab)}
           onToggleCollapsed={() => setSidebarCollapsed((value) => !value)}
           onCloseMobile={() => setMobileNavOpen(false)}
         />
 
         <main className="min-w-0 flex-1">
+          {!editorOpen && (
           <header className="hidden items-start justify-between gap-4 border-b border-brass/40 px-6 py-5 md:flex lg:px-8">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-brass">Soot &amp; Co. — Operations</p>
@@ -194,8 +288,9 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
             </div>
             <OverflowMenu items={overflowItems} />
           </header>
+          )}
 
-          <section className="px-4 py-5 sm:px-6 lg:px-8">
+          <section className={editorOpen ? "" : "px-4 py-5 sm:px-6 lg:px-8"}>
             {error && (
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border border-red-800/25 bg-red-50 px-4 py-3 text-sm text-red-800">
                 <span>{error}</span>
@@ -212,6 +307,16 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
               <div className="flex min-h-[320px] items-center justify-center border border-brass/40 bg-white/60">
                 <Loader2 className="h-8 w-8 animate-spin text-bottle" />
               </div>
+            ) : editorOpen ? (
+              <ProductEditor
+                product={editor.mode === "edit" ? editor.product : null}
+                prefill={editor.mode === "create" ? editor.prefill : null}
+                onRequestClose={requestCloseEditor}
+                onSaved={(saved) => void handleProductSaved(saved)}
+                onError={showToast}
+                onDirtyChange={setEditorDirty}
+                onDuplicate={requestDuplicate}
+              />
             ) : activeTab === "orders" ? (
               <OrdersView
                 orders={orders}
@@ -228,11 +333,24 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
                 setProducts={setProducts}
                 lowStockCount={lowStockCount}
                 showToast={showToast}
+                onCreateProduct={() => setEditor({ mode: "create", prefill: null })}
+                onEditProduct={(product) => setEditor({ mode: "edit", product })}
+                onDuplicateProduct={requestDuplicate}
               />
             )}
           </section>
         </main>
       </div>
+
+      <ConfirmDialog
+        open={pendingExit !== null}
+        title="Discard unsaved changes?"
+        body="You have unsaved changes in the product editor. Leaving now will discard them."
+        confirmLabel="Discard changes"
+        danger
+        onConfirm={resolvePendingExit}
+        onCancel={() => setPendingExit(null)}
+      />
 
       {toast && (
         <div className="fixed right-4 top-4 z-50 flex max-w-sm items-start gap-3 border border-bottle/30 bg-bottle px-4 py-3 text-sm text-kora shadow-xl">
