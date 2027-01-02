@@ -138,8 +138,12 @@ export default function ProductDetailClient({ product }: { product: Product }) {
     });
   }
 
-  const whatsappMsg = encodeURIComponent(
-    `Assalam-o-Alaikum Soot & Co., I would like to order:\n\n• ${product.name}\n• Color: ${variant?.colorName ?? "—"}\n• Size/Cut: ${selectedRow?.size.label ?? "—"}\n• Quantity: ${qty}\n\nPrice: ${formatPKR(product.price * qty)}. Please confirm availability.`
+  const whatsappMsg = useMemo(
+    () =>
+      encodeURIComponent(
+        `Assalam-o-Alaikum Soot & Co., I would like to order:\n\n• ${product.name}\n• Color: ${variant?.colorName ?? "—"}\n• Size/Cut: ${selectedRow?.size.label ?? "—"}\n• Quantity: ${qty}\n\nPrice: ${formatPKR(product.price * qty)}. Please confirm availability.`
+      ),
+    [product, variant, selectedRow, qty]
   );
 
   return (
@@ -209,7 +213,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                     role="radio"
                     aria-checked={activeCollection === option}
                     onClick={() => selectCollection(option)}
-                    className={`min-h-11 px-6 py-2.5 text-sm font-medium transition-colors ${
+                    className={`min-h-11 px-6 py-2.5 text-sm font-medium transition-colors touch-manipulation ${
                       activeCollection === option
                         ? "bg-bottle text-kora"
                         : "text-charcoal/75 hover:bg-sand"
@@ -247,7 +251,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                       title={soldOut ? `${v.colorName} — sold out` : v.colorName}
                       disabled={soldOut}
                       onClick={() => selectColor(i)}
-                      className={`relative h-11 w-11 rounded-full border-2 transition-all ${
+                      className={`relative h-11 w-11 rounded-full border-2 transition-[transform,box-shadow,opacity] touch-manipulation ${
                         i === variantIdx
                           ? "ring-2 ring-bottle ring-offset-2 ring-offset-kora scale-110"
                           : "border-charcoal/15 hover:scale-105"
@@ -279,7 +283,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                 </p>
                 <button
                   onClick={() => setGuideOpen(true)}
-                  className="flex min-h-11 items-center gap-1.5 px-2 text-xs font-medium text-bottle hover:text-bottle/80 underline underline-offset-2"
+                  className="flex min-h-11 items-center gap-1.5 px-2 text-xs font-medium text-bottle hover:text-bottle/80 underline underline-offset-2 touch-manipulation"
                 >
                   <Ruler className="h-3.5 w-3.5" aria-hidden="true" />
                   Size Guide
@@ -297,7 +301,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                       disabled={soldOut}
                       title={soldOut ? `${row.size.label} — sold out` : row.size.label}
                       onClick={() => setSizeValue(row.size.value)}
-                      className={`min-h-11 min-w-[3.25rem] rounded-md border px-4 py-2.5 text-sm font-medium transition-colors ${
+                      className={`min-h-11 min-w-[3.25rem] rounded-md border px-4 py-2.5 text-sm font-medium transition-colors touch-manipulation ${
                         selectedRow?.size.value === row.size.value
                           ? "bg-bottle text-kora border-bottle"
                           : soldOut
@@ -326,7 +330,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                 <button
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
                   aria-label="Decrease quantity"
-                  className="flex h-11 w-11 items-center justify-center text-charcoal/60 hover:text-charcoal"
+                  className="flex h-11 w-11 items-center justify-center text-charcoal/60 hover:text-charcoal touch-manipulation"
                 >
                   <Minus className="h-4 w-4" />
                 </button>
@@ -335,7 +339,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                   onClick={() => setQty((q) => Math.min(maxQty, q + 1))}
                   aria-label="Increase quantity"
                   disabled={qty >= maxQty}
-                  className="flex h-11 w-11 items-center justify-center text-charcoal/60 hover:text-charcoal disabled:opacity-30 disabled:cursor-not-allowed"
+                  className="flex h-11 w-11 items-center justify-center text-charcoal/60 hover:text-charcoal disabled:opacity-30 disabled:cursor-not-allowed touch-manipulation"
                 >
                   <Plus className="h-4 w-4" />
                 </button>
@@ -350,7 +354,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
               <button
                 onClick={handleAddToCart}
                 disabled={outOfStock}
-                className="flex min-h-12 items-center justify-center gap-2 bg-charcoal text-kora py-4 rounded-md font-medium tracking-wide hover:bg-charcoal/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex min-h-12 items-center justify-center gap-2 bg-charcoal text-kora py-4 rounded-md font-medium tracking-wide hover:bg-charcoal/90 transition-colors touch-manipulation disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                 {outOfStock ? "Out of Stock" : "Add to Bag"}
@@ -359,7 +363,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
                 href={`${LINKS.whatsapp.split("?")[0]}?text=${whatsappMsg}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 border border-charcoal/25 text-charcoal py-4 rounded-md font-medium tracking-wide hover:border-bottle hover:text-bottle transition-colors"
+                className="flex items-center justify-center gap-2 border border-charcoal/25 text-charcoal py-4 rounded-md font-medium tracking-wide hover:border-bottle hover:text-bottle transition-colors touch-manipulation"
               >
                 <MessageCircle className="h-4 w-4" aria-hidden="true" />
                 Order on WhatsApp
@@ -405,7 +409,7 @@ export default function ProductDetailClient({ product }: { product: Product }) {
             onClick={handleAddToCart}
             disabled={outOfStock}
             tabIndex={showSticky ? 0 : -1}
-            className="min-h-11 shrink-0 bg-charcoal text-kora px-6 py-3 rounded-md font-semibold tracking-wide hover:bg-charcoal/90 transition-colors disabled:opacity-50"
+            className="min-h-11 shrink-0 bg-charcoal text-kora px-6 py-3 rounded-md font-semibold tracking-wide hover:bg-charcoal/90 transition-colors touch-manipulation disabled:opacity-50"
           >
             {outOfStock ? "Out of Stock" : "Add to Bag"}
           </button>

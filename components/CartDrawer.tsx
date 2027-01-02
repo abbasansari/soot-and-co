@@ -87,7 +87,7 @@ export default function CartDrawer() {
           <button
             onClick={closeCart}
             aria-label="Close cart"
-            className="flex h-11 w-11 items-center justify-center text-charcoal/60 hover:text-charcoal transition-colors"
+            className="flex h-11 w-11 items-center justify-center text-charcoal/60 hover:text-charcoal transition-colors touch-manipulation"
           >
             <X className="h-5 w-5" />
           </button>
@@ -115,8 +115,8 @@ export default function CartDrawer() {
             aria-label="Progress toward free delivery"
           >
             <div
-              className="h-full bg-bottle transition-all duration-500"
-              style={{ width: `${progress}%` }}
+              className="h-full w-full origin-left bg-bottle transition-transform duration-500"
+              style={{ transform: `scaleX(${progress / 100})` }}
             />
           </div>
         </div>
@@ -133,7 +133,7 @@ export default function CartDrawer() {
               <Link
                 href="/shop"
                 onClick={closeCart}
-                className="mt-2 inline-flex min-h-11 items-center rounded-md bg-bottle px-6 text-sm font-medium text-kora transition-colors hover:bg-bottle/90"
+                className="mt-2 inline-flex min-h-11 items-center rounded-md bg-bottle px-6 text-sm font-medium text-kora transition-colors touch-manipulation hover:bg-bottle/90"
               >
                 Shop the Collection
               </Link>
@@ -165,7 +165,7 @@ export default function CartDrawer() {
                         <button
                           onClick={() => updateQuantity(item.key, item.quantity - 1)}
                           aria-label={`Decrease quantity of ${item.name}`}
-                          className="flex h-10 w-10 items-center justify-center text-charcoal/60 hover:text-charcoal"
+                          className="flex h-10 w-10 items-center justify-center text-charcoal/60 hover:text-charcoal touch-manipulation"
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
@@ -179,7 +179,7 @@ export default function CartDrawer() {
                             item.quantity >= item.maxStock
                           }
                           aria-label={`Increase quantity of ${item.name}`}
-                          className="flex h-10 w-10 items-center justify-center text-charcoal/60 hover:text-charcoal disabled:opacity-30 disabled:cursor-not-allowed"
+                          className="flex h-10 w-10 items-center justify-center text-charcoal/60 hover:text-charcoal disabled:opacity-30 disabled:cursor-not-allowed touch-manipulation"
                         >
                           <Plus className="h-3.5 w-3.5" />
                         </button>
@@ -187,7 +187,7 @@ export default function CartDrawer() {
                       <button
                         onClick={() => removeItem(item.key)}
                         aria-label={`Remove ${item.name} from bag`}
-                        className="flex h-10 w-10 items-center justify-center text-charcoal/40 hover:text-red-700 transition-colors"
+                        className="flex h-10 w-10 items-center justify-center text-charcoal/40 hover:text-red-700 transition-colors touch-manipulation"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -218,13 +218,13 @@ export default function CartDrawer() {
             <Link
               href="/checkout"
               onClick={closeCart}
-              className="block w-full min-h-12 text-center bg-bottle text-kora py-3.5 rounded-md font-medium tracking-wide hover:bg-bottle/90 transition-colors"
+              className="block w-full min-h-12 text-center bg-bottle text-kora py-3.5 rounded-md font-medium tracking-wide hover:bg-bottle/90 transition-colors touch-manipulation"
             >
               Proceed to Checkout
             </Link>
             <button
               onClick={clearCart}
-              className="flex min-h-11 w-full items-center justify-center text-xs text-charcoal/50 hover:text-charcoal transition-colors"
+              className="flex min-h-11 w-full items-center justify-center text-xs text-charcoal/50 hover:text-charcoal transition-colors touch-manipulation"
             >
               Clear bag
             </button>

@@ -1,4 +1,5 @@
 import Hero from "@/components/Hero";
+import Marquee from "@/components/Marquee";
 import CategoryStrip from "@/components/CategoryStrip";
 import ProductCard from "@/components/ProductCard";
 import TrustBand from "@/components/TrustBand";
@@ -18,6 +19,7 @@ export default async function Home() {
   return (
     <>
       <Hero />
+      <Marquee />
       <CategoryStrip products={catalog} />
 
       {/* Best-sellers grid */}
@@ -26,7 +28,7 @@ export default async function Home() {
           <p className="text-xs font-medium tracking-[0.25em] uppercase text-brass mb-2">
             Most Loved
           </p>
-          <h2 className="font-serif text-3xl sm:text-4xl text-charcoal">Best Sellers</h2>
+          <h2 className="font-serif text-3xl sm:text-4xl tracking-tight text-charcoal">Best Sellers</h2>
         </div>
         <ul className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-10">
           {products.map((product) => (
@@ -37,6 +39,7 @@ export default async function Home() {
         </ul>
       </section>
 
+      <Marquee />
       <TrustBand />
       <WhatsAppCallout />
     </>

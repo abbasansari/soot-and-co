@@ -41,7 +41,7 @@ const QUICK_CATEGORY_PILLS: ProductCategory[] = [
 ];
 
 const chipCls =
-  "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-bottle/40 bg-bottle/5 px-3.5 text-xs font-medium text-bottle transition-colors hover:bg-bottle/10";
+  "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-bottle/40 bg-bottle/5 px-3.5 text-xs font-medium text-bottle transition-colors touch-manipulation hover:bg-bottle/10";
 
 const sectionLabelCls =
   "mb-2 text-xs font-medium tracking-[0.18em] uppercase text-charcoal/50";
@@ -170,7 +170,7 @@ export default function ShopBrowser({
         onChange={(event) => {
           router.push(filterHref({ sort: event.target.value as SortKey }), { scroll: false });
         }}
-        className="min-h-11 rounded-md border border-brass/40 bg-kora px-3 py-2 text-sm text-charcoal focus:outline-none focus:ring-1 focus:ring-bottle"
+        className="min-h-11 rounded-md border border-brass/40 bg-kora px-3 py-2 text-sm text-charcoal focus:outline-none focus:ring-1 focus:ring-bottle touch-manipulation"
       >
         {SORT_OPTIONS.map((option) => (
           <option key={option.value} value={option.value}>
@@ -193,7 +193,7 @@ export default function ShopBrowser({
           href={filterHref({ cut: option.value })}
           scroll={false}
           aria-current={cut === option.value ? "true" : undefined}
-          className={`inline-flex min-h-11 items-center px-4 py-2 text-xs sm:text-sm font-medium transition-colors ${
+          className={`inline-flex min-h-11 items-center px-4 py-2 text-xs sm:text-sm font-medium transition-colors touch-manipulation ${
             cut === option.value
               ? "bg-bottle text-kora"
               : "bg-transparent text-charcoal/70 hover:bg-sand"
@@ -217,7 +217,7 @@ export default function ShopBrowser({
               href={filterHref({ size: option.value })}
               scroll={false}
               aria-current={active ? "true" : undefined}
-              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
+              className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border px-4 py-2 text-sm font-medium transition-colors touch-manipulation ${
                 active
                   ? "bg-bottle text-kora border-bottle"
                   : "border-brass/40 text-charcoal/75 hover:border-bottle hover:text-bottle"
@@ -243,7 +243,7 @@ export default function ShopBrowser({
           href={filterHref({ color: "all" })}
           scroll={false}
           aria-current={color === "all" ? "true" : undefined}
-          className={`inline-flex min-h-11 shrink-0 items-center rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
+          className={`inline-flex min-h-11 shrink-0 items-center rounded-md border px-4 py-2 text-sm font-medium transition-colors touch-manipulation ${
             color === "all"
               ? "bg-bottle text-kora border-bottle"
               : "border-brass/40 text-charcoal/75 hover:border-bottle hover:text-bottle"
@@ -261,7 +261,7 @@ export default function ShopBrowser({
               aria-current={active ? "true" : undefined}
               aria-label={`Filter by ${option.name}`}
               title={option.name}
-              className={`relative flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md border transition-all ${
+              className={`relative flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md border transition-[border-color,box-shadow] touch-manipulation ${
                 active
                   ? "border-bottle ring-2 ring-bottle ring-offset-2 ring-offset-kora"
                   : "border-brass/40 hover:border-bottle"
@@ -291,7 +291,7 @@ export default function ShopBrowser({
               href={filterHref({ category: item })}
               scroll={false}
               aria-current={active ? "true" : undefined}
-              className={`inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-xs sm:text-sm font-medium tracking-wide transition-colors ${
+              className={`inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-xs sm:text-sm font-medium tracking-wide transition-colors touch-manipulation ${
                 active
                   ? "bg-bottle text-kora border-bottle"
                   : "bg-transparent text-charcoal/75 border-brass/40 hover:border-bottle hover:text-bottle"
@@ -309,7 +309,7 @@ export default function ShopBrowser({
           type="button"
           onClick={() => setFiltersOpen(true)}
           aria-haspopup="dialog"
-          className="inline-flex min-h-11 items-center gap-2 rounded-md border border-brass/40 px-4 py-2 text-sm font-medium text-charcoal transition-colors hover:border-bottle hover:text-bottle"
+          className="inline-flex min-h-11 items-center gap-2 rounded-md border border-brass/40 px-4 py-2 text-sm font-medium text-charcoal transition-colors touch-manipulation hover:border-bottle hover:text-bottle"
         >
           <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
           Filters
@@ -354,7 +354,7 @@ export default function ShopBrowser({
           <Link
             href="/shop"
             scroll={false}
-            className="inline-flex min-h-9 items-center rounded-full px-3.5 text-xs font-semibold text-charcoal/60 underline underline-offset-2 transition-colors hover:text-bottle"
+            className="inline-flex min-h-9 items-center rounded-full px-3.5 text-xs font-semibold text-charcoal/60 underline underline-offset-2 transition-colors touch-manipulation hover:text-bottle"
           >
             Clear all
           </Link>
@@ -375,7 +375,7 @@ export default function ShopBrowser({
           </p>
           <Link
             href="/shop"
-            className="mt-6 inline-flex min-h-11 items-center rounded-md bg-bottle text-kora px-6 py-3 text-sm font-medium tracking-wide hover:bg-bottle/90 transition-colors"
+            className="mt-6 inline-flex min-h-11 items-center rounded-md bg-bottle text-kora px-6 py-3 text-sm font-medium tracking-wide hover:bg-bottle/90 transition-colors touch-manipulation"
           >
             Reset Filters
           </Link>
@@ -386,7 +386,7 @@ export default function ShopBrowser({
                 key={item}
                 href={filterHref({ category: item, cut: "all", size: "all", color: "all", sort: "featured" })}
                 scroll={false}
-                className="inline-flex min-h-9 items-center rounded-full border border-brass/40 px-3.5 py-1.5 text-xs font-medium text-charcoal/75 transition-colors hover:border-bottle hover:text-bottle"
+                className="inline-flex min-h-9 items-center rounded-full border border-brass/40 px-3.5 py-1.5 text-xs font-medium text-charcoal/75 transition-colors touch-manipulation hover:border-bottle hover:text-bottle"
               >
                 {item}
               </Link>
@@ -431,7 +431,7 @@ export default function ShopBrowser({
             <button
               onClick={() => setFiltersOpen(false)}
               aria-label="Close filters"
-              className="flex h-11 w-11 items-center justify-center text-charcoal/60 hover:text-charcoal transition-colors"
+              className="flex h-11 w-11 items-center justify-center text-charcoal/60 hover:text-charcoal transition-colors touch-manipulation"
             >
               <X className="h-5 w-5" />
             </button>
@@ -449,7 +449,7 @@ export default function ShopBrowser({
                       href={filterHref({ category: item })}
                       scroll={false}
                       aria-current={active ? "true" : undefined}
-                      className={`inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-xs font-medium tracking-wide transition-colors ${
+                      className={`inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-xs font-medium tracking-wide transition-colors touch-manipulation ${
                         active
                           ? "bg-bottle text-kora border-bottle"
                           : "bg-transparent text-charcoal/75 border-brass/40 hover:border-bottle hover:text-bottle"
@@ -481,7 +481,7 @@ export default function ShopBrowser({
                       href={filterHref({ sort: option.value })}
                       scroll={false}
                       aria-current={active ? "true" : undefined}
-                      className={`inline-flex min-h-11 items-center rounded-md border px-4 py-2 text-sm font-medium transition-colors ${
+                      className={`inline-flex min-h-11 items-center rounded-md border px-4 py-2 text-sm font-medium transition-colors touch-manipulation ${
                         active
                           ? "bg-bottle text-kora border-bottle"
                           : "border-brass/40 text-charcoal/75 hover:border-bottle hover:text-bottle"
@@ -499,14 +499,14 @@ export default function ShopBrowser({
             <Link
               href="/shop"
               scroll={false}
-              className="inline-flex min-h-11 items-center justify-center rounded-md border border-brass/40 px-5 text-sm font-medium text-charcoal/70 transition-colors hover:border-bottle hover:text-bottle"
+              className="inline-flex min-h-11 items-center justify-center rounded-md border border-brass/40 px-5 text-sm font-medium text-charcoal/70 transition-colors touch-manipulation hover:border-bottle hover:text-bottle"
             >
               Clear all
             </Link>
             <button
               type="button"
               onClick={() => setFiltersOpen(false)}
-              className="flex-1 min-h-11 rounded-md bg-bottle px-5 text-sm font-medium text-kora transition-colors hover:bg-bottle/90"
+              className="flex-1 min-h-11 rounded-md bg-bottle px-5 text-sm font-medium text-kora transition-colors touch-manipulation hover:bg-bottle/90"
             >
               Show {filteredProducts.length} {filteredProducts.length === 1 ? "piece" : "pieces"}
             </button>

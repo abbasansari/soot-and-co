@@ -33,8 +33,14 @@ const GAP_Y = 40; // gap-y-10
  * generous so tall cards never clip into the row gutter.
  */
 const CARD_DETAILS_HEIGHT = 172;
-/** Top padding inside each cell so focus rings / hover shadows don't clip. */
-const CELL_TOP_PAD = 4;
+/**
+ * Top padding inside each cell so focus rings, hover shadows and the card's
+ * media lift (-2px translate) never clip against the cell boundary. The cell's
+ * bottom padding is GAP_Y minus this, so top + bottom exactly equal the row
+ * gutter — the visual rhythm stays identical and cells never overflow into
+ * the next row's hit area.
+ */
+const CELL_TOP_PAD = 8;
 
 interface CellData {
   products: Product[];
@@ -55,7 +61,7 @@ function ProductCell({
   if (!product) return null;
   return (
     <div {...ariaAttributes} style={style}>
-      <div style={{ padding: `${CELL_TOP_PAD}px ${gapX / 2}px ${GAP_Y}px` }}>
+      <div style={{ padding: `${CELL_TOP_PAD}px ${gapX / 2}px ${GAP_Y - CELL_TOP_PAD}px` }}>
         <ProductCard product={product} />
       </div>
     </div>
@@ -135,10 +141,10 @@ export default function ShopProductGrid({ products }: { products: Product[] }) {
       {virtualize ? (
         // Cell padding contributes half of each gutter per side, so the
         // wrapper pulls the outer edges back flush and trims the trailing
-        // row gutter.
+        // row gutter (bottom pad = GAP_Y - CELL_TOP_PAD).
         <div
           className="mt-6"
-          style={{ marginInline: -gapX / 2, marginBottom: -GAP_Y }}
+          style={{ marginInline: -gapX / 2, marginBottom: -(GAP_Y - CELL_TOP_PAD) }}
         >
           <Grid
             gridRef={gridRef}

@@ -91,7 +91,7 @@ export default async function ProductPage({ params }: Props) {
           <p className="text-xs font-medium tracking-[0.25em] uppercase text-brass mb-2">
             You May Also Like
           </p>
-          <h2 className="font-serif text-3xl text-charcoal">Complete the Look</h2>
+          <h2 className="font-serif text-3xl tracking-tight text-charcoal">Complete the Look</h2>
         </div>
         <ul className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-10">
           {related.map((relatedProduct) => (

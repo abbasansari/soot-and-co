@@ -113,7 +113,7 @@ export default function ProductGallery({ product, activeVariant, onSelect }: Pro
               aria-current={index === clampedIndex ? "true" : undefined}
               aria-label={`Go to image ${index + 1} of ${images.length}`}
               onClick={() => goTo(index)}
-              className={`h-2 w-2 rounded-full transition-all ${
+              className={`h-2 w-2 rounded-full transition-[transform,background-color] touch-manipulation ${
                 index === clampedIndex ? "bg-bottle scale-125" : "bg-brass/40 hover:bg-brass"
               }`}
             />
@@ -136,7 +136,7 @@ export default function ProductGallery({ product, activeVariant, onSelect }: Pro
               aria-checked={index === clampedIndex}
               aria-label={`View image ${index + 1} of ${product.name}`}
               onClick={() => goTo(index)}
-              className={`relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 snap-start rounded-md border overflow-hidden transition-all ${
+              className={`relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 snap-start rounded-md border overflow-hidden transition-[box-shadow,opacity] touch-manipulation ${
                 index === clampedIndex
                   ? "ring-2 ring-bottle ring-offset-2 ring-offset-kora"
                   : "border-brass/30 opacity-70 hover:opacity-100"
@@ -163,7 +163,7 @@ export default function ProductGallery({ product, activeVariant, onSelect }: Pro
                 aria-checked={i === activeVariant}
                 aria-label={`View ${product.name} in ${v.colorName}`}
                 onClick={() => onSelect(i)}
-                className={`relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 snap-start rounded-md border overflow-hidden transition-all ${
+                className={`relative h-16 w-16 sm:h-20 sm:w-20 shrink-0 snap-start rounded-md border overflow-hidden transition-[box-shadow,opacity] touch-manipulation ${
                   i === activeVariant
                     ? "ring-2 ring-bottle ring-offset-2 ring-offset-kora"
                     : "border-brass/30 opacity-70 hover:opacity-100"

@@ -15,7 +15,7 @@ export default function CategoryStrip({ products }: { products: Product[] }) {
         <p className="text-xs font-medium tracking-[0.25em] uppercase text-brass mb-2">
           Fabric First
         </p>
-        <h2 className="font-serif text-3xl sm:text-4xl text-charcoal">
+        <h2 className="font-serif text-3xl sm:text-4xl tracking-tight text-charcoal">
           Choose Your Cloth
         </h2>
       </div>

@@ -171,7 +171,7 @@ export default function Navbar() {
               <button
                 onClick={() => setMenuOpen(true)}
                 aria-label="Open menu"
-                className="lg:hidden flex h-11 w-11 -ml-2 items-center justify-center text-charcoal hover:text-bottle transition-colors"
+                className="lg:hidden flex h-11 w-11 -ml-2 items-center justify-center text-charcoal hover:text-bottle transition-colors touch-manipulation"
               >
                 <Menu className="h-5 w-5" />
               </button>
@@ -184,7 +184,7 @@ export default function Navbar() {
                       key={link.href}
                       href={link.href}
                       aria-current={active ? "page" : undefined}
-                      className={`text-sm font-medium tracking-wide transition-colors ${
+                      className={`text-sm font-medium tracking-wide transition-colors touch-manipulation ${
                         active ? "text-bottle" : "text-charcoal/80 hover:text-bottle"
                       }`}
                     >
@@ -198,7 +198,7 @@ export default function Navbar() {
             {/* Center: wordmark */}
             <Link
               href="/"
-              className="absolute left-1/2 -translate-x-1/2 font-serif text-2xl sm:text-[1.7rem] tracking-[0.14em] text-charcoal hover:text-bottle transition-colors"
+              className="absolute left-1/2 -translate-x-1/2 font-serif text-2xl sm:text-[1.7rem] tracking-[0.14em] text-charcoal hover:text-bottle transition-colors touch-manipulation"
               aria-label={`${BRAND.name} home`}
             >
               SOOT <span className="text-brass">&amp;</span> CO.
@@ -212,7 +212,7 @@ export default function Navbar() {
                   onClick={toggleSearch}
                   aria-label="Search products"
                   aria-expanded={searchOpen}
-                  className="flex h-11 w-11 items-center justify-center text-charcoal hover:text-bottle transition-colors"
+                  className="flex h-11 w-11 items-center justify-center text-charcoal hover:text-bottle transition-colors touch-manipulation"
                 >
                   {searchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
                 </button>
@@ -243,7 +243,7 @@ export default function Navbar() {
                                   <Link
                                     href={link.href}
                                     onClick={() => setSearchOpen(false)}
-                                    className="flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-bottle hover:bg-sand/70 transition-colors"
+                                    className="flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-bottle hover:bg-sand/70 transition-colors touch-manipulation"
                                   >
                                     {link.label}
                                   </Link>
@@ -258,7 +258,7 @@ export default function Navbar() {
                                 <Link
                                   href={`/product/${p.slug}`}
                                   onClick={() => setSearchOpen(false)}
-                                  className="flex min-h-11 items-center justify-between px-3 py-2 rounded-md hover:bg-sand/70 transition-colors"
+                                  className="flex min-h-11 items-center justify-between px-3 py-2 rounded-md hover:bg-sand/70 transition-colors touch-manipulation"
                                 >
                                   <span className="text-sm text-charcoal truncate">{p.name}</span>
                                   <span className="text-xs text-bottle font-medium tabular-nums ml-3 shrink-0">
@@ -284,7 +284,7 @@ export default function Navbar() {
                 href="/track"
                 aria-label="Track your order"
                 aria-current={pathname === "/track" ? "page" : undefined}
-                className="hidden md:flex h-11 w-11 items-center justify-center text-charcoal hover:text-bottle transition-colors"
+                className="hidden md:flex h-11 w-11 items-center justify-center text-charcoal hover:text-bottle transition-colors touch-manipulation"
               >
                 <PackageSearch className="h-5 w-5" />
               </Link>
@@ -292,7 +292,7 @@ export default function Navbar() {
               <button
                 onClick={toggleCart}
                 aria-label={`Open cart, ${itemCount} items`}
-                className="relative flex h-11 w-11 items-center justify-center text-charcoal hover:text-bottle transition-colors"
+                className="relative flex h-11 w-11 items-center justify-center text-charcoal hover:text-bottle transition-colors touch-manipulation"
               >
                 <ShoppingBag className="h-5 w-5" />
                 {itemCount > 0 && (
@@ -334,7 +334,7 @@ export default function Navbar() {
             <button
               onClick={() => setMenuOpen(false)}
               aria-label="Close menu"
-              className="flex h-11 w-11 items-center justify-center text-charcoal/60 hover:text-charcoal"
+              className="flex h-11 w-11 items-center justify-center text-charcoal/60 hover:text-charcoal touch-manipulation"
             >
               <X className="h-5 w-5" />
             </button>
@@ -350,7 +350,7 @@ export default function Navbar() {
                       href={link.href}
                       onClick={() => setMenuOpen(false)}
                       aria-current={active ? "page" : undefined}
-                      className={`block py-3 font-serif text-2xl transition-colors border-b border-brass/15 ${
+                      className={`block py-3 font-serif text-2xl transition-colors touch-manipulation border-b border-brass/15 ${
                         active ? "text-bottle" : "text-charcoal hover:text-bottle"
                       }`}
                     >
@@ -370,7 +370,7 @@ export default function Navbar() {
                     setMenuOpen(false);
                     toggleSearch();
                   }}
-                  className="flex min-h-11 w-full items-center gap-3 text-sm font-medium text-charcoal/80 hover:text-bottle transition-colors"
+                  className="flex min-h-11 w-full items-center gap-3 text-sm font-medium text-charcoal/80 hover:text-bottle transition-colors touch-manipulation"
                 >
                   <Search className="h-4 w-4" aria-hidden="true" />
                   Search
@@ -380,7 +380,7 @@ export default function Navbar() {
                 <Link
                   href="/track"
                   onClick={() => setMenuOpen(false)}
-                  className="flex min-h-11 items-center gap-3 text-sm font-medium text-charcoal/80 hover:text-bottle transition-colors"
+                  className="flex min-h-11 items-center gap-3 text-sm font-medium text-charcoal/80 hover:text-bottle transition-colors touch-manipulation"
                 >
                   <PackageSearch className="h-4 w-4" aria-hidden="true" />
                   Track Order
