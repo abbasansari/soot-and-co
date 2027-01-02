@@ -19,6 +19,7 @@ import {
   Search,
   Boxes,
   Trash2,
+  UserPlus,
   X,
 } from "lucide-react";
 import { FULFILLMENT_STATUSES } from "@/lib/validation";
@@ -28,7 +29,7 @@ import {
   type AdminProductRecord,
 } from "@/components/ProductFormModal";
 
-type Tab = "orders" | "inventory";
+type Tab = "orders" | "inventory" | "waitlist";
 type OrderStatus = (typeof FULFILLMENT_STATUSES)[number];
 
 interface AdminOrder {
@@ -77,6 +78,14 @@ interface AdminProductVariant {
   colorHex: string;
   size: string;
   stock: number;
+}
+
+interface AdminWaitlistEntry {
+  _id: string;
+  name?: string;
+  contact: string;
+  source?: string;
+  createdAt: string;
 }
 
 interface AdminProduct {
@@ -156,6 +165,34 @@ function stockBadge(stock: number): { label: string; className: string } {
 
 function normalizePhone(phone: string): string {
   return phone.replace(/\D/g, "");
+}
+
+/** Split a waitlist contact into its phone or email column value. */
+function splitWaitlistContact(contact: string): { phone: string; email: string } {
+  return contact.includes("@")
+    ? { phone: "", email: contact }
+    : { phone: contact, email: "" };
+}
+
+/** Render a stored +92XXXXXXXXXX phone as 03XX-XXXXXXX. */
+function formatWaitlistPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  const national =
+    digits.startsWith("92") && digits.length === 12
+      ? `0${digits.slice(2)}`
+      : digits.startsWith("3") && digits.length === 10
+        ? `0${digits}`
+        : digits;
+  return /^03\d{9}$/.test(national)
+    ? `${national.slice(0, 4)}-${national.slice(4)}`
+    : phone;
+}
+
+/** wa.me link for phone signups; null for email contacts. */
+function waitlistWhatsappHref(contact: string): string | null {
+  if (contact.includes("@")) return null;
+  const digits = contact.replace(/\D/g, "");
+  return digits ? `https://wa.me/${digits}` : null;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -299,6 +336,9 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
   const [error, setError] = useState("");
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [products, setProducts] = useState<AdminProduct[]>([]);
+  const [waitlist, setWaitlist] = useState<AdminWaitlistEntry[]>([]);
+  const [waitlistTotal, setWaitlistTotal] = useState(0);
+  const [waitlistSearch, setWaitlistSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<(typeof STATUS_FILTERS)[number]>("ALL");
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -323,17 +363,24 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
     setLoading(true);
     setError("");
     try {
-      const [orderData, productData] = await Promise.all([
+      const [orderData, productData, waitlistData] = await Promise.all([
         readApi<{ orders: AdminOrder[] }>(await fetch("/api/admin/orders?limit=500")),
         readApi<{ products: AdminProduct[] }>(await fetch("/api/admin/products")),
+        readApi<{ entries: AdminWaitlistEntry[]; total: number }>(
+          await fetch("/api/admin/waitlist?limit=2000")
+        ),
       ]);
       setOrders(orderData.orders);
       setProducts(productData.products);
+      setWaitlist(waitlistData.entries);
+      setWaitlistTotal(waitlistData.total);
       setSelectedIds(new Set());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load admin data.");
       setOrders([]);
       setProducts([]);
+      setWaitlist([]);
+      setWaitlistTotal(0);
     } finally {
       setLoading(false);
     }
@@ -420,6 +467,19 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [drawerOrderId]);
 
+  const filteredWaitlist = useMemo(() => {
+    const query = waitlistSearch.trim().toLowerCase();
+    if (!query) return waitlist;
+    return waitlist.filter((entry) =>
+      [entry.name ?? "", entry.contact].join(" ").toLowerCase().includes(query)
+    );
+  }, [waitlist, waitlistSearch]);
+
+  const waitlistWhatsappCount = useMemo(
+    () => waitlist.filter((entry) => !entry.contact.includes("@")).length,
+    [waitlist]
+  );
+
   const filteredProducts = useMemo(() => {
     const query = productSearch.trim().toLowerCase();
     if (!query) return products;
@@ -496,6 +556,28 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
       link.click();
       URL.revokeObjectURL(url);
       showToast("Courier CSV downloaded.");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "CSV export failed.");
+    }
+  }
+
+  async function exportWaitlistCsv() {
+    try {
+      const params = new URLSearchParams();
+      if (waitlistSearch.trim()) params.set("search", waitlistSearch.trim());
+      const res = await fetch(`/api/admin/waitlist/export?${params.toString()}`);
+      if (!res.ok) {
+        const json = (await res.json().catch(() => null)) as ApiEnvelope<unknown> | null;
+        throw new Error(json?.error ?? "CSV export failed.");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `soot-co-waitlist-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+      showToast("Waitlist CSV downloaded.");
     } catch (err) {
       showToast(err instanceof Error ? err.message : "CSV export failed.");
     }
@@ -674,6 +756,7 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
             {([
               ["orders", "Orders", Package],
               ["inventory", "Inventory", Boxes],
+              ["waitlist", "Waitlist", UserPlus],
             ] as const).map(([key, label, Icon]) => (
               <button
                 key={key}
@@ -689,6 +772,9 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
                 {label}
                 {key === "inventory" && lowStockCount > 0 && (
                   <span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] text-amber-950">{lowStockCount}</span>
+                )}
+                {key === "waitlist" && (
+                  <span className="rounded-full bg-sand px-2 py-0.5 text-[10px] tabular-nums text-bottle">{waitlistTotal}</span>
                 )}
               </button>
             ))}
@@ -846,6 +932,111 @@ export function AdminDashboard({ authenticated = false }: { authenticated?: bool
                         onError={showToast}
                       />
                     ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ) : activeTab === "waitlist" ? (
+          <div className="space-y-5">
+            <div className="flex flex-col gap-3 border border-brass/40 bg-white/70 p-4 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <h2 className="font-serif text-2xl text-bottle">Early Access Waitlist</h2>
+                <p className="mt-1 text-sm text-charcoal/60">
+                  {waitlistTotal} signup{waitlistTotal === 1 ? "" : "s"} · {waitlistWhatsappCount} reachable on WhatsApp
+                </p>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <label className="relative block">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-charcoal/40" />
+                  <input
+                    value={waitlistSearch}
+                    onChange={(event) => setWaitlistSearch(event.target.value)}
+                    placeholder="Search name, phone, or email"
+                    className="w-full border border-brass/60 bg-kora py-2 pl-9 pr-3 text-sm text-charcoal outline-none placeholder:text-charcoal/35 focus:border-bottle sm:w-80"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={exportWaitlistCsv}
+                  className="inline-flex items-center justify-center gap-2 border border-bottle/30 bg-kora px-3 py-2 text-xs font-bold uppercase tracking-[0.14em] text-bottle transition hover:bg-bottle hover:text-kora"
+                >
+                  <Download className="h-4 w-4" />
+                  Export CSV
+                </button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto border border-brass/40 bg-white/80">
+              <table className="min-w-[760px] w-full text-left text-sm">
+                <thead className="bg-sand/80 text-xs uppercase tracking-[0.14em] text-charcoal/55">
+                  <tr>
+                    <th className="px-4 py-3">Name</th>
+                    <th className="px-4 py-3">Phone</th>
+                    <th className="px-4 py-3">Email</th>
+                    <th className="px-4 py-3">Joined</th>
+                    <th className="px-4 py-3" />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-brass/20">
+                  {filteredWaitlist.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-12 text-center text-charcoal/55">
+                        <Inbox className="mx-auto mb-3 h-8 w-8 text-brass" />
+                        {waitlist.length === 0
+                          ? "No signups yet — the early access list is empty."
+                          : "No signups match this search."}
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredWaitlist.map((entry) => {
+                      const { phone, email } = splitWaitlistContact(entry.contact);
+                      const waHref = waitlistWhatsappHref(entry.contact);
+                      return (
+                        <tr key={entry._id} className="hover:bg-sand/45">
+                          <td className="px-4 py-3.5">
+                            {entry.name ? (
+                              <span className="font-medium text-charcoal">{entry.name}</span>
+                            ) : (
+                              <span className="text-charcoal/40">—</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            {phone ? (
+                              <span className="font-medium tabular-nums text-charcoal">
+                                {formatWaitlistPhone(phone)}
+                              </span>
+                            ) : (
+                              <span className="text-charcoal/40">—</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5 text-charcoal/75">
+                            {email || <span className="text-charcoal/40">—</span>}
+                          </td>
+                          <td className="px-4 py-3.5 text-charcoal/65">
+                            {new Date(entry.createdAt).toLocaleDateString("en-PK", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </td>
+                          <td className="px-4 py-3.5 text-right">
+                            {waHref && (
+                              <a
+                                href={waHref}
+                                target="_blank"
+                                rel="noreferrer"
+                                aria-label={`Message ${entry.name || formatWaitlistPhone(phone)} on WhatsApp`}
+                                title="Message on WhatsApp"
+                                className="inline-flex items-center justify-center border border-brass/50 p-2 text-charcoal transition hover:border-whatsapp hover:text-whatsapp"
+                              >
+                                <MessageCircle className="h-4 w-4" />
+                              </a>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
