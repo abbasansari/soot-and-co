@@ -100,11 +100,13 @@ const CITY_GROUPS: { label: string; cities: string[] }[] = [
   },
 ];
 
-const PHONE_RE = /^03\d{2}-?\d{7}$/;
+const PHONE_RE = /^(\+?92|0)?3\d{9}$/; // tested after stripping spaces/dashes/parens
 
-/** Formats raw input as 03XX-XXXXXXX while the user types. */
+/** Formats raw input as 03XX-XXXXXXX while the user types; +92/92 prefixes fold to 0. */
 function formatPkPhone(raw: string): string {
-  const digits = raw.replace(/\D/g, "").slice(0, 11);
+  let digits = raw.replace(/\D/g, "").slice(0, 12);
+  if (digits.startsWith("92")) digits = `0${digits.slice(2)}`;
+  digits = digits.slice(0, 11);
   if (digits.length <= 4) return digits;
   return `${digits.slice(0, 4)}-${digits.slice(4)}`;
 }
@@ -153,8 +155,8 @@ export default function CheckoutForm() {
   function validate(): boolean {
     const next: typeof errors = {};
     if (!form.fullName.trim()) next.fullName = "Full name is required";
-    if (!PHONE_RE.test(form.phone.trim()))
-      next.phone = "Enter a valid Pakistani number (03XX-XXXXXXX)";
+    if (!PHONE_RE.test(form.phone.replace(/[\s()-]/g, "")))
+      next.phone = "Enter a valid Pakistani number (03XX-XXXXXXX or +923XXXXXXXXX)";
     if (!form.city) next.city = "Please select your city";
     if (!form.address.trim()) next.address = "Delivery address is required";
     if (form.email && !/^\S+@\S+\.\S+$/.test(form.email))

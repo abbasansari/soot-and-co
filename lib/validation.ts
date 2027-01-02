@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-/** Pakistani mobile: 03XXXXXXXXX, +923XXXXXXXXX, or 923XXXXXXXXX (spaces/dashes tolerated). */
-export const PAKISTANI_PHONE_RE = /^(\+92[\s-]?|0)?3[\d\s-]{9}$/;
+/** Pakistani mobile once spaces/dashes/parentheses are stripped: 03XXXXXXXXX, +923XXXXXXXXX, or 923XXXXXXXXX. */
+export const PAKISTANI_PHONE_RE = /^(\+?92|0)?3\d{9}$/;
 
 /** Anything that looks like an email or a phone-ish contact string. */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -153,7 +153,7 @@ export const waitlistSchema = z.object({
     .min(3, "Contact is required")
     .max(160)
     .refine(
-      (v) => EMAIL_RE.test(v) || PAKISTANI_PHONE_RE.test(v.replace(/[\s()]/g, "")),
+      (v) => EMAIL_RE.test(v) || PAKISTANI_PHONE_RE.test(canonicalPkPhone(v)),
       "Enter a valid email or Pakistani WhatsApp number"
     ),
   source: z.string().trim().max(60).optional(),
@@ -172,7 +172,11 @@ export const orderSchema = z.object({
     phone: z
       .string()
       .trim()
-      .regex(PAKISTANI_PHONE_RE, "Enter a valid Pakistani number (03XX-XXXXXXX or +923XXXXXXXXX)"),
+      .transform(canonicalPkPhone)
+      .refine(
+        (v) => PAKISTANI_PHONE_RE.test(v),
+        "Enter a valid Pakistani number (03XX-XXXXXXX or +923XXXXXXXXX)"
+      ),
     email: z.string().trim().email().max(160).optional().or(z.literal("")),
     city: z.string().trim().min(1, "City is required").max(80),
     address: z.string().trim().min(5, "Address is required").max(300),
@@ -208,6 +212,16 @@ export const adminStockPatchSchema = z.object({
   sku: z.string().trim().min(1).max(60),
   stock: z.number().int().min(0).max(100000),
 });
+
+/**
+ * Canonicalize a Pakistani mobile to digits-only 03XXXXXXXXX or 923XXXXXXXXX —
+ * strips spaces, dashes, parentheses, and a leading "+". A bare 3XXXXXXXXX
+ * national number gains the trunk "0".
+ */
+export function canonicalPkPhone(input: string): string {
+  const cleaned = input.trim().replace(/[\s()-]/g, "").replace(/^\+/, "");
+  return /^3\d{9}$/.test(cleaned) ? `0${cleaned}` : cleaned;
+}
 
 /** Normalize a Pakistani phone number to +923XXXXXXXXX. Returns null if unparseable. */
 export function normalizePkPhone(input: string): string | null {
