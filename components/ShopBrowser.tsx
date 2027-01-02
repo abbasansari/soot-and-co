@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SlidersHorizontal, X } from "lucide-react";
-import ProductCard from "@/components/ProductCard";
+import ShopProductGrid from "@/components/ShopProductGrid";
 import { useFocusTrap, useScrollLock } from "@/lib/a11y";
 import { isUnstitchedSizeValue } from "@/lib/types";
 import type { CatalogSort } from "@/lib/queries/products";
@@ -394,13 +394,7 @@ export default function ShopBrowser({
           </div>
         </div>
       ) : (
-        <ul className="mt-6 grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-10">
-          {filteredProducts.map((product) => (
-            <li key={product.id}>
-              <ProductCard product={product} />
-            </li>
-          ))}
-        </ul>
+        <ShopProductGrid products={filteredProducts} />
       )}
 
       <p className="mt-12 text-center text-xs text-charcoal/50">

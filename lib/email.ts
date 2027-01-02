@@ -260,6 +260,7 @@ export async function sendOrderConfirmationEmail(
       body: JSON.stringify({
         from:
           process.env.EMAIL_FROM ?? "Soot & Co. <orders@sootandco.com>",
+        reply_to: process.env.EMAIL_REPLY_TO || undefined,
         to: [to],
         subject: `Order confirmed — ${order.orderNumber} | Soot & Co.`,
         html: buildOrderConfirmationHtml(order, trackUrl, whatsappUrl),
