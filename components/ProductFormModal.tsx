@@ -9,6 +9,7 @@ import {
   Loader2,
   Plus,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import {
@@ -85,6 +86,17 @@ const STITCHED_SIZES = VARIANT_SIZES.filter((size) => !size.startsWith("Unstitch
 const inputClass =
   "w-full border border-brass/60 bg-kora px-3 py-2 text-sm text-charcoal outline-none placeholder:text-charcoal/35 focus:border-bottle disabled:bg-sand/60 disabled:text-charcoal/45";
 const labelClass = "text-xs font-bold uppercase tracking-[0.14em] text-charcoal/55";
+
+const MAX_IMAGES = 12;
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
+
+interface UploadingFile {
+  id: number;
+  name: string;
+  status: "uploading" | "error";
+  message?: string;
+}
 
 export function emptyProductForm(): AdminProductInput {
   return {
@@ -186,6 +198,10 @@ export function ProductFormModal({ open, product, onClose, onSaved, onError }: P
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [imageDraft, setImageDraft] = useState("");
+  const [uploadingFiles, setUploadingFiles] = useState<UploadingFile[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadIdRef = useRef(0);
   const nameRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -194,6 +210,8 @@ export function ProductFormModal({ open, product, onClose, onSaved, onError }: P
     setSlugEdited(!!product);
     setError("");
     setImageDraft("");
+    setUploadingFiles([]);
+    setIsDragging(false);
     setSaving(false);
     const timer = window.setTimeout(() => nameRef.current?.focus(), 60);
     return () => window.clearTimeout(timer);
@@ -308,6 +326,65 @@ export function ProductFormModal({ open, product, onClose, onSaved, onError }: P
       [images[index], images[target]] = [images[target], images[index]];
       return { ...current, images };
     });
+  }
+
+  async function uploadFile(file: File, entryId: number) {
+    const body = new FormData();
+    body.append("file", file);
+    try {
+      const res = await fetch("/api/admin/upload", { method: "POST", body });
+      const json = (await res.json().catch(() => null)) as
+        | { success: boolean; data?: { url?: string }; error?: string }
+        | null;
+      const url = json?.data?.url;
+      if (!res.ok || !json?.success || !url) {
+        throw new Error(json?.error ?? "Upload failed.");
+      }
+      setForm((current) =>
+        current.images.length >= MAX_IMAGES
+          ? current
+          : { ...current, images: [...current.images, url] }
+      );
+      setUploadingFiles((current) => current.filter((item) => item.id !== entryId));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Upload failed.";
+      setUploadingFiles((current) =>
+        current.map((item) =>
+          item.id === entryId ? { ...item, status: "error", message } : item
+        )
+      );
+      onError(`${file.name}: ${message}`);
+    }
+  }
+
+  function handleFiles(fileList: FileList | File[] | null) {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    const pending = uploadingFiles.filter((item) => item.status === "uploading").length;
+    let remaining = MAX_IMAGES - form.images.length - pending;
+
+    for (const file of files) {
+      if (remaining <= 0) {
+        onError(`Image limit is ${MAX_IMAGES} — extra files were skipped.`);
+        break;
+      }
+      if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+        onError(`${file.name}: only JPEG, PNG, WebP, or AVIF images are allowed.`);
+        continue;
+      }
+      if (file.size > MAX_UPLOAD_BYTES) {
+        onError(`${file.name}: image must be 5 MB or smaller.`);
+        continue;
+      }
+      remaining -= 1;
+      const id = ++uploadIdRef.current;
+      setUploadingFiles((current) => [...current, { id, name: file.name, status: "uploading" }]);
+      void uploadFile(file, id);
+    }
+  }
+
+  function dismissUpload(id: number) {
+    setUploadingFiles((current) => current.filter((item) => item.id !== id));
   }
 
   async function save() {
@@ -614,7 +691,7 @@ export function ProductFormModal({ open, product, onClose, onSaved, onError }: P
                 <div>
                   <h3 className={labelClass}>Images</h3>
                   <p className="mt-1 text-[11px] text-charcoal/55">
-                    Paste image URLs — Cloudinary/R2 upload can replace this later. First image is the cover.
+                    Upload photos or paste image URLs. First image is the cover.
                   </p>
                 </div>
                 <span className="text-xs text-charcoal/55">{form.images.length} image{form.images.length === 1 ? "" : "s"}</span>
@@ -646,6 +723,91 @@ export function ProductFormModal({ open, product, onClose, onSaved, onError }: P
                           <Trash2 className="h-3 w-3" />
                         </button>
                       </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={(event) => {
+                  if (event.currentTarget === event.target) setIsDragging(false);
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setIsDragging(false);
+                  handleFiles(event.dataTransfer.files);
+                }}
+                className={`mt-4 flex flex-col items-center justify-center gap-2 border border-dashed px-4 py-6 text-center transition ${
+                  isDragging
+                    ? "border-bottle bg-bottle/5"
+                    : "border-brass/60 bg-kora hover:border-bottle/60"
+                }`}
+              >
+                <Upload className="h-5 w-5 text-brass" />
+                <p className="text-xs text-charcoal/60">
+                  Drag &amp; drop photos here, or
+                </p>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={form.images.length + uploadingFiles.filter((item) => item.status === "uploading").length >= MAX_IMAGES}
+                  className="inline-flex items-center gap-2 border border-bottle/30 bg-white/70 px-4 py-2 text-xs font-bold uppercase tracking-[0.12em] text-bottle transition hover:bg-bottle hover:text-kora disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <ImagePlus className="h-4 w-4" />
+                  Upload Photos
+                </button>
+                <p className="text-[11px] text-charcoal/45">
+                  JPEG, PNG, WebP, or AVIF · max 5 MB each · up to {MAX_IMAGES} images
+                </p>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  multiple
+                  className="hidden"
+                  onChange={(event) => {
+                    handleFiles(event.target.files);
+                    event.target.value = "";
+                  }}
+                />
+              </div>
+
+              {uploadingFiles.length > 0 && (
+                <ul className="mt-3 space-y-2">
+                  {uploadingFiles.map((item) => (
+                    <li
+                      key={item.id}
+                      className={`flex items-center justify-between gap-3 border px-3 py-2 text-xs ${
+                        item.status === "error"
+                          ? "border-red-800/30 bg-red-50 text-red-800"
+                          : "border-brass/40 bg-kora text-charcoal/70"
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        {item.status === "uploading" ? (
+                          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-bottle" />
+                        ) : (
+                          <X className="h-3.5 w-3.5 shrink-0 text-red-800" />
+                        )}
+                        <span className="truncate">{item.name}</span>
+                        {item.status === "error" && item.message && (
+                          <span className="truncate text-red-800/80">— {item.message}</span>
+                        )}
+                      </span>
+                      {item.status === "error" && (
+                        <button
+                          type="button"
+                          onClick={() => dismissUpload(item.id)}
+                          aria-label={`Dismiss ${item.name}`}
+                          className="shrink-0 text-red-800/60 transition hover:text-red-800"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>
